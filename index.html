@@ -9,71 +9,49 @@
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0%,#202b50 0,transparent 34%),var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}
 main{max-width:1050px;margin:auto;padding:34px 18px 70px}.top{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
 h1{font-size:clamp(30px,5vw,48px);letter-spacing:-1.8px;margin:4px 0}.sub,.muted{color:var(--muted)}.badge{border:1px solid #3a4969;border-radius:99px;padding:6px 11px;color:#c6d0ff;font-size:12px}
-.panel{background:linear-gradient(145deg,#172139,#11192b);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px;box-shadow:0 14px 40px #0002}
+.panel{background:linear-gradient(145deg,#172139,#11192b);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}
 label{display:block;font-weight:650;margin-bottom:9px}textarea{width:100%;min-height:125px;resize:vertical;background:#0b1222;border:1px solid #34415e;border-radius:10px;color:var(--text);padding:13px;font:inherit}
-.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:13px}button{background:var(--accent);color:#0b1020;border:0;border-radius:10px;padding:11px 18px;font-weight:750;cursor:pointer}button:disabled{opacity:.55;cursor:wait}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:13px}button{background:var(--accent);color:#0b1020;border:0;border-radius:10px;padding:11px 18px;font-weight:750}button:disabled{opacity:.55}
 select{background:#0b1222;color:var(--text);border:1px solid #34415e;padding:10px;border-radius:9px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.card{background:#0e1729;border:1px solid var(--line);border-radius:12px;padding:15px}.card h3{margin:0 0 6px;font-size:16px}.small{font-size:13px;color:var(--muted)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a1120;padding:13px;border-radius:9px;color:#dce5ff}
-.hidden{display:none}.score{font-size:30px;font-weight:800;color:var(--green)}.status{color:var(--green);font-weight:700}
-footer{margin-top:24px;color:var(--muted);font-size:12px}
+.hidden{display:none}.score{font-size:30px;font-weight:800;color:var(--green)}.status{color:var(--green);font-weight:700}footer{margin-top:24px;color:var(--muted);font-size:12px}
 </style>
 </head>
-<body>
-<main>
-  <div class="top">
-    <div><div class="badge">PRIVATE PROTOTYPE · v0.1</div><h1>PROJECT SWARM</h1><div class="sub">One brief. Multiple agents. A shared quality loop.</div></div>
-    <div class="badge" id="apiStatus">Checking backend…</div>
-  </div>
-
-  <section class="panel">
-    <label for="brief">What should SWARM build?</label>
-    <textarea id="brief" placeholder="Example: Build a simple expense tracker for students with monthly categories, a dashboard, and CSV export."></textarea>
-    <div class="row">
-      <label for="iterations" style="margin:0">Improvement rounds</label>
-      <select id="iterations"><option value="1">1 round</option><option value="2" selected>2 rounds</option><option value="3">3 rounds</option></select>
-      <button id="runBtn" onclick="runSwarm()">Start SWARM</button>
-      <span class="small" id="message">Mock agents · No API key required</span>
-    </div>
-  </section>
-
-  <section id="results" class="hidden">
-    <div class="panel">
-      <div class="top"><div><div class="small">RUN STATUS</div><div class="status" id="status"></div></div><div><div class="small">PROTOTYPE QUALITY SCORE</div><div class="score" id="score"></div></div></div>
-      <p id="summary"></p>
-    </div>
-    <div class="panel"><h2>Agent room</h2><div class="grid" id="agents"></div></div>
-    <div class="panel"><h2>Build plan</h2><ol id="plan"></ol></div>
-    <div class="panel"><h2>Improvement history</h2><div id="iterations"></div></div>
-    <div class="panel"><h2>Testing centre</h2><div id="tests"></div></div>
-    <div class="panel"><h2>Next milestones</h2><ul id="next"></ul></div>
-    <div class="panel"><h2>Run details</h2><pre id="details"></pre></div>
-  </section>
-  <footer>SWARM v0.1 is an orchestration demo. It does not call real AI models or execute generated code. Keep credentials out of Git.</footer>
+<body><main>
+<div class="top"><div><div class="badge">PROTOTYPE · v0.1</div><h1>PROJECT SWARM</h1><div class="sub">One brief. Multiple agents. A shared quality loop.</div></div><div class="badge" id="apiStatus">Checking backend…</div></div>
+<section class="panel">
+<label for="brief">What should SWARM build?</label>
+<textarea id="brief" placeholder="Example: Build an expense tracker for students with monthly categories and CSV export."></textarea>
+<div class="row"><label for="iterations" style="margin:0">Improvement rounds</label><select id="iterations"><option value="1">1 round</option><option value="2" selected>2 rounds</option><option value="3">3 rounds</option></select><button id="runBtn" onclick="runSwarm()">Start SWARM</button><span class="small" id="message">Mock agents · No API key required</span></div>
+</section>
+<section id="results" class="hidden">
+<div class="panel"><div class="top"><div><div class="small">RUN STATUS</div><div class="status" id="status"></div></div><div><div class="small">PROTOTYPE QUALITY SCORE</div><div class="score" id="score"></div></div></div><p id="summary"></p></div>
+<div class="panel"><h2>Agent room</h2><div class="grid" id="agents"></div></div>
+<div class="panel"><h2>Build plan</h2><ol id="plan"></ol></div>
+<div class="panel"><h2>Improvement history</h2><div id="iterationsOut"></div></div>
+<div class="panel"><h2>Testing centre</h2><div id="tests"></div></div>
+<div class="panel"><h2>Next milestones</h2><ul id="next"></ul></div>
+<div class="panel"><h2>Run details</h2><pre id="details"></pre></div>
+</section>
+<footer>SWARM v0.1 uses simulated agents. It does not call real AI models or execute generated code.</footer>
 </main>
 <script>
-const $ = id => document.getElementById(id);
-async function checkHealth(){
-  try{const r=await fetch('/api/health');const d=await r.json();$('apiStatus').textContent='BACKEND ONLINE · '+d.version}
-  catch{$('apiStatus').textContent='BACKEND OFFLINE'}
-}
-function addList(id,items){$(id).innerHTML=items.map(x=>`<li>${escapeHtml(x)}</li>`).join('')}
-function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const $=id=>document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function health(){try{let r=await fetch('/api/health'),d=await r.json();$('apiStatus').textContent='BACKEND ONLINE · '+d.version}catch{$('apiStatus').textContent='BACKEND OFFLINE'}}
+function list(id,a){$(id).innerHTML=a.map(x=>'<li>'+esc(x)+'</li>').join('')}
 async function runSwarm(){
-  const brief=$('brief').value.trim();if(brief.length<10){$('message').textContent='Please enter at least 10 characters.';return}
-  const btn=$('runBtn');btn.disabled=true;$('message').textContent='Agents are working…';
-  try{
-    const response=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({brief,max_iterations:Number($('iterations').value)})});
-    const data=await response.json();if(!response.ok)throw new Error(data.detail||'Request failed');
-    $('results').classList.remove('hidden');$('status').textContent=data.status.replaceAll('_',' ').toUpperCase();$('score').textContent=data.quality_score+'/100';$('summary').textContent=data.summary;
-    $('agents').innerHTML=data.agents.map(a=>`<div class="card"><h3>${escapeHtml(a.agent)}</h3><div class="small">${escapeHtml(a.role)}</div><pre>${escapeHtml(JSON.stringify(a.output,null,2))}</pre></div>`).join('');
-    addList('plan',data.plan);$('iterations').innerHTML=data.iterations.map(i=>`<div class="card"><b>Round ${i.iteration}</b> · score ${i.quality_score}/100<ul>${i.changes.map(x=>'<li>'+escapeHtml(x)+'</li>').join('')}</ul></div>`).join('');
-    $('tests').innerHTML=data.tests.map(t=>`<div class="card"><b>${escapeHtml(t.status)}</b> — ${escapeHtml(t.name)}${t.note?'<div class="small">'+escapeHtml(t.note)+'</div>':''}</div>`).join('');
-    addList('next',data.next_steps);$('details').textContent=JSON.stringify({run_id:data.run_id,architecture:data.architecture},null,2);
-    $('message').textContent='Run complete.';
-  }catch(e){$('message').textContent='Error: '+e.message}
-  finally{btn.disabled=false}
+let brief=$('brief').value.trim();if(brief.length<10){$('message').textContent='Enter at least 10 characters.';return}
+$('runBtn').disabled=true;$('message').textContent='Agents are working…';
+try{
+let r=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({brief,max_iterations:Number($('iterations').value)})});
+let d=await r.json();if(!r.ok)throw Error(d.detail||'Request failed');
+$('results').classList.remove('hidden');$('status').textContent=d.status.toUpperCase();$('score').textContent=d.quality_score+'/100';$('summary').textContent=d.summary;
+$('agents').innerHTML=d.agents.map(a=>'<div class="card"><h3>'+esc(a.agent)+'</h3><div class="small">'+esc(a.role)+'</div><pre>'+esc(JSON.stringify(a.output,null,2))+'</pre></div>').join('');
+list('plan',d.plan);$('iterationsOut').innerHTML=d.iterations.map(i=>'<div class="card"><b>Round '+i.iteration+'</b> · score '+i.quality_score+'/100<ul>'+i.changes.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>').join('');
+$('tests').innerHTML=d.tests.map(t=>'<div class="card"><b>'+esc(t.status)+'</b> — '+esc(t.name)+(t.note?'<div class="small">'+esc(t.note)+'</div>':'')+'</div>').join('');
+list('next',d.next_steps);$('details').textContent=JSON.stringify({run_id:d.run_id,architecture:d.architecture},null,2);$('message').textContent='Run complete.';
+}catch(e){$('message').textContent='Error: '+e.message}finally{$('runBtn').disabled=false}
 }
-checkHealth();
-</script>
-</body>
-</html>
+health();
+</script></body></html>
