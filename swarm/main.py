@@ -29,4 +29,10 @@ def health():
     return {
         "status": "ok",
         "app": "Project SWARM",
-        "version": "0.1.0
+        "version": "0.1.0",
+    }
+
+
+@app.post("/api/run")
+def create_run(request: ProjectRequest):
+    return run_swarm(request.brief, request.max_iterations)
