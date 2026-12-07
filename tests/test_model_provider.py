@@ -106,7 +106,9 @@ class RetryTests(unittest.TestCase):
             request_models,
             ["gemini-primary"] * 2 + ["gemini-fallback"],
         )
-        self.assertEqual(model_provider.provider_status()["availability"], "unknown")\n        self.assertEqual(model_provider.provider_status()["mode"], "configured_unverified")\n        self.assertEqual(model_provider.provider_status()["fallback_models"], [
+        self.assertEqual(model_provider.provider_status()["availability"], "unknown")
+        self.assertEqual(model_provider.provider_status()["mode"], "configured_unverified")
+        self.assertEqual(model_provider.provider_status()["fallback_models"], [
             "gemini-fallback"
         ])
 
