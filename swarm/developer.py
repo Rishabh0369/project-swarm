@@ -87,3 +87,24 @@ ARCHITECT SPECIFICATION:
         "execution": "not_executed",
         "persistence": "proposal_only",
     }
+
+
+
+def repair_code_proposal(brief: str, architect_spec: dict, current_proposal: dict, findings: list) -> dict:
+    """Ask the Developer to repair the reviewed proposal; output is revalidated."""
+    repair_spec = dict(architect_spec)
+    repair_spec["repair_context"] = {
+        "instruction": "This is a repair pass, not a fresh project. Preserve working behavior and fix every listed finding.",
+        "current_files": current_proposal.get("files", []),
+        "critic_findings": findings,
+    }
+    repair_brief = (
+        "REPAIR THE CURRENT IMPLEMENTATION. Keep the same product objective. "
+        "Return complete replacement files for changed files and retain required unchanged files. "
+        "Resolve every Critic finding without introducing new risky behavior.\n\n"
+        + brief
+    )
+    repaired = generate_code_proposal(repair_brief, repair_spec)
+    repaired["repair_pass"] = True
+    repaired["repaired_findings"] = len(findings)
+    return repaired
