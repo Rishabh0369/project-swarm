@@ -18,7 +18,7 @@ class ApiContractTests(unittest.TestCase):
         self.assertEqual(health.json()["status"], "ok")
         self.assertEqual(health.json()["app"], "Project SWARM")
         self.assertEqual(providers.status_code, 200)
-        self.assertIn("configured", providers.json())
+        self.assertIn("configured", providers.json())\n        self.assertEqual(providers.json()["availability"], "not_configured")
 
     def test_homepage_serves_command_centre(self):
         response = self.client.get("/")
