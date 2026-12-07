@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from .model_provider import ModelProviderError, provider_status
 from .orchestrator import run_swarm
+from .workspace import get_workspace_archive
 
 app = FastAPI(title="Project SWARM", version="0.2.0")
 
@@ -47,3 +48,14 @@ def create_run(request: ProjectRequest):
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=502, detail=f"Model output validation failed: {exc}") from exc
+
+
+@app.get("/api/workspaces/{run_id}/download")
+def download_workspace(run_id: str):
+    try:
+        archive = get_workspace_archive(run_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return FileResponse(archive, media_type="application/zip", filename=f"swarm-{run_id}.zip")
