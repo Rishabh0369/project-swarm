@@ -57,6 +57,13 @@ class OrchestratorTests(unittest.TestCase):
         developer = next(agent for agent in result["agents"] if agent["agent"] == "Developer")
         self.assertEqual(developer["mode"], "live_model")
         self.assertEqual(developer["output"]["execution"], "not_executed")
+        self.assertEqual(developer["output"]["persistence"], "saved_to_workspace")
+        self.assertIn("workspace", result)
+        self.assertTrue(result["workspace"]["archive_url"].endswith("/download") if "archive_url" in result["workspace"] else result["workspace"].get("archive"))
+        checks = {item["name"]: item["status"] for item in result["tests"]}
+        self.assertEqual(checks["Python syntax: app.py"], "PASS")
+        self.assertEqual(checks["Workspace ZIP integrity"], "PASS")
+        self.assertEqual(checks["Generated-code execution and runtime tests"], "NOT IMPLEMENTED")
 
     @patch("swarm.orchestrator.is_configured", return_value=True)
     @patch("swarm.orchestrator.generate_text", side_effect=orchestrator.ModelProviderError(
