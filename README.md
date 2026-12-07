@@ -1,35 +1,52 @@
 # Project SWARM
 
-SWARM is an early-stage multi-agent software-development system. It accepts a software mission, asks a model-backed Architect to produce a structured specification, asks a model-backed Developer to propose source files, and runs a non-executing Critic review over the proposal.
+SWARM is a multi-agent software-development prototype. It accepts a software mission, creates a structured plan, proposes source files through a model-backed Developer, reviews those files with static safety checks, and verifies selected file formats without executing generated code.
 
 ## Run locally
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 uvicorn swarm.main:app --host 0.0.0.0 --port 8000
 ```
 
-## Configure Gemini (default provider)
+Open `http://localhost:8000`.
+
+## Configure Gemini
 
 1. Create a Gemini API key using Google AI Studio.
 2. Set `GEMINI_API_KEY` as a server environment variable. Never put it in source code or the browser.
-3. Optionally set `GEMINI_MODEL` for the primary model. The default is `gemini-3.8-flash`.
-4. Optionally set `GEMINI_FALLBACK_MODELS` to a comma-separated list. Defaults: `gemini-3.6-flash,gemini-3.5-flash-lite`.
+3. Optionally set `GEMINI_MODEL`; the default is `gemini-3.5-flash-lite`.
+4. Optionally set `GEMINI_FALLBACK_MODELS` to a comma-separated list. Defaults: `gemini-3.6-flash,gemini-3.8-flash,gemini-3.1-flash-lite`.
 5. Check `GET /api/providers` after deployment.
 
-The Gemini adapter uses the REST Interactions API and Python's standard library. Availability, quotas, and model access depend on Google's service and the user's account/region. The project is designed to stay on free tiers; do not enable billing or a paid tier without an explicit decision.
+The service is designed to stay on free tiers. API quotas and availability depend on the provider. Do not enable billing or a paid tier without an explicit decision. Transient Gemini errors use bounded retries and model fallbacks; if all fail, SWARM clearly returns an offline planning simulation instead of pretending that code was generated.
 
-### Failure and latency bounds
+## Mission workflow
 
-Transient HTTP 429, 500, 502, 503, and 504 responses and network timeouts receive up to two attempts per model. SWARM then tries configured fallback models. Each request has an 8-second per-attempt timeout and a 20-second overall Gemini generation deadline, including retries and fallback attempts. Retry delays are bounded. Authentication, permission, invalid-request, and other non-transient errors fail immediately. These controls limit waiting time but cannot guarantee provider availability.
+- **Architect:** model-backed structured specification and implementation plan.
+- **Developer:** model-backed proposal of 1–5 bounded source files.
+- **Critic:** non-executing static review for Python syntax issues, selected risky imports/calls, and likely hard-coded credentials.
+- **Workspace:** Critic-approved files are written to a bounded project folder and downloadable ZIP. Paths, file counts, and content sizes are validated.
+- **Tester:** performs non-executing checks for Python syntax, JSON validity, HTML tokenization, and ZIP integrity. Unsupported file types are explicitly marked NOT RUN.
+- **Optimizer:** currently records planning checkpoints; it does not yet rewrite source files or run a true model-driven repair loop.
+
+Generated code is never imported or executed by the web service. The current Tester is not a substitute for application runtime tests, browser tests, or security testing. The Critic is a lightweight static reviewer, not a complete security audit.
+
+## Storage and execution limits
+
+The workspace currently uses the service filesystem under `/tmp/swarm-workspaces` by default. On free Render instances this storage is ephemeral and may be lost after restart or redeploy. Do not treat it as durable project storage.
+
+An isolated execution sandbox, actual application test execution, persistent mission history, and a model-driven Developer–Critic repair loop are not implemented yet. These are explicit engineering gaps, not completed features.
 
 ## API
 
+- `GET /` — command centre.
 - `GET /api/health` — service and provider status; never returns credentials.
 - `GET /api/providers` — configured provider and model status.
-- `POST /api/run` — run a mission with a 10–3,000 character brief and 1–3 requested review rounds.
+- `POST /api/run` — run a mission with a 10–3,000 character brief and 1–3 planning checkpoints.
+- `GET /api/workspaces/{run_id}/download` — download an approved project ZIP.
 
 Example request:
 
@@ -40,29 +57,16 @@ Example request:
 }
 ```
 
-## Current capability boundaries
-
-- **Architect — live model:** produces a structured technical specification.
-- **Developer — live model:** proposes 1–5 complete source files with bounded file sizes and relative paths.
-- **Critic — static review:** checks Python syntax, selected risky execution patterns, and likely hard-coded credentials. It does not import or execute generated files.
-- **Optimizer — prototype:** records deterministic planning refinements; it is not yet model-backed.
-- **Tester — prototype:** reports workflow and capability checks; it does not run generated application tests.
-
-When a Developer proposal is returned, the command centre displays the proposed files and provides individual downloads. The files are proposals only: SWARM does not yet write them into a persistent project workspace, execute them, or run their application tests. A Critic finding changes the mission status to `code_proposal_needs_review`; a clean static review produces `code_proposal_ready`.
-
-No mission database, persistent workspace, or isolated execution sandbox exists yet. The service's free hosting filesystem must not be treated as durable storage.
-
 ## Automated tests
 
-Install development dependencies and run the offline suite:
+Run the offline suite:
 
 ```bash
-pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs the same suite on pushes and pull requests to `main`. Tests mock model-provider calls and do not consume Gemini or OpenAI API credits.
+GitHub Actions runs the suite on pushes and pull requests. Tests mock provider calls and do not consume model API credits.
 
 ## Optional OpenAI provider
 
-Gemini remains the default. OpenAI can be selected with `MODEL_PROVIDER=openai` and `OPENAI_API_KEY`. Optionally set `OPENAI_MODEL`. OpenAI API usage is billed separately from ChatGPT subscriptions. Do not activate it unless you have explicitly approved possible API charges. Keep all keys in server-side environment variables; never commit them or expose them to the browser.
+OpenAI can be selected with `MODEL_PROVIDER=openai` and `OPENAI_API_KEY`. Optionally set `OPENAI_MODEL`. API usage is billed separately from ChatGPT subscriptions. Do not activate it unless possible API charges have been explicitly approved.
