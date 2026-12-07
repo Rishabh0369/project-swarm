@@ -84,12 +84,12 @@ footer{text-align:center;color:#826d8c;font-size:9px;letter-spacing:1.4px;paddin
 <div class="nav-label">OBSERVABILITY</div><div class="nav-item">◎ &nbsp; Review &amp; Critique</div><div class="nav-item">◷ &nbsp; Iteration Log</div><div class="nav-item">✓ &nbsp; Test Reports</div>
 <div class="side-bottom">VERSION 0.2 · PROTOTYPE<br>MODE: DETERMINISTIC SIMULATION<br>API: <span id="sideHealth">CHECKING</span></div></aside>
 <main>
-<header class="topbar"><div><h1>Command Centre</h1><div class="subtitle">Define a mission. Inspect the plan. See what each agent contributes.</div></div><div class="status"><span class="dot" id="healthDot"></span><span id="connection" aria-live="polite">CONNECTING TO API</span></div></header>
+<header class="topbar"><div><h1>Command Centre</h1><div class="subtitle">Plan, generate, critique and verify software proposals. Generated code is never executed here.</div></div><div class="status"><span class="dot" id="healthDot"></span><span id="connection" aria-live="polite">CONNECTING TO API</span></div></header>
 <section class="metrics">
-<div class="metric"><div class="eyebrow">AGENTS IN WORKFLOW</div><div class="metric-value" id="agentCount">—</div><div class="metric-note">Specialised roles represented</div></div>
+<div class="metric"><div class="eyebrow">AGENTS IN WORKFLOW</div><div class="metric-value" id="agentCount">—</div><div class="metric-note">Architect · Developer · Critic · Optimizer · Tester</div></div>
 <div class="metric"><div class="eyebrow">MISSION STATUS</div><div class="metric-value" id="missionStatus">IDLE</div><div class="metric-note">Latest execution state</div></div>
 <div class="metric"><div class="eyebrow">IMPROVEMENT ROUNDS</div><div class="metric-value" id="iterationCount">—</div><div class="metric-note">Requested review cycles</div></div>
-<div class="metric"><div class="eyebrow">WORKFLOW CHECKS</div><div class="metric-value" id="testCount">—</div><div class="metric-note">Prototype checks, not app tests</div></div>
+<div class="metric"><div class="eyebrow">WORKFLOW CHECKS</div><div class="metric-value" id="testCount">—</div><div class="metric-note">Non-executing source and ZIP checks</div></div>
 </section>
 <section class="panel"><div class="panel-head"><h2>New development mission</h2><small>MISSION INPUT</small></div>
 <textarea id="brief" minlength="10" maxlength="3000" placeholder="Describe the software to build. Include its purpose, users, core features, and constraints." aria-label="Mission brief"></textarea>
@@ -104,7 +104,7 @@ footer{text-align:center;color:#826d8c;font-size:9px;letter-spacing:1.4px;paddin
 <div class="columns"><section class="panel"><div class="panel-head"><h2>Iteration history</h2></div><div id="timeline" class="empty">No review rounds recorded.</div></section>
 <section class="panel"><div class="panel-head"><h2>Next engineering milestones</h2></div><ul class="list" id="milestones"><li>Awaiting mission.</li></ul></section></div>
 <section class="panel hidden" id="detailsPanel"><div class="panel-head"><h2>Mission metadata</h2></div><pre id="details"></pre></section>
-<footer>PROJECT SWARM · MODEL-BACKED ARCHITECT + DEVELOPER · CODE PROPOSALS REQUIRE REVIEW</footer>
+<footer>PROJECT SWARM · MODEL-BACKED ARCHITECT + DEVELOPER · NON-EXECUTING VERIFICATION · NO RUNTIME EXECUTION</footer>
 </main></div>
 <script>
 const $=id=>document.getElementById(id);
