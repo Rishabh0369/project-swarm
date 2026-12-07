@@ -59,7 +59,7 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual(developer["output"]["execution"], "not_executed")
         self.assertEqual(developer["output"]["persistence"], "saved_to_workspace")
         self.assertIn("workspace", result)
-        self.assertTrue(result["workspace"]["archive_url"].endswith("/download") if "archive_url" in result["workspace"] else result["workspace"].get("archive"))
+        self.assertTrue(result["workspace"]["download_url"].endswith("/download"))
         checks = {item["name"]: item["status"] for item in result["tests"]}
         self.assertEqual(checks["Python syntax: app.py"], "PASS")
         self.assertEqual(checks["Workspace ZIP integrity"], "PASS")
