@@ -132,11 +132,27 @@ $('details').textContent=JSON.stringify({run_id:data.run_id,status:data.status,c
 }
 async function runMission(){
 const brief=$('brief').value.trim();showError('');if(brief.length<10){showError('Please enter a mission brief with at least 10 characters.');$('brief').focus();return}
-const button=$('runButton');button.disabled=true;button.textContent='RUNNING…';$('message').textContent='Sending mission to the orchestrator…';$('missionStatus').textContent='RUNNING';setStage(0);
-try{const response=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({brief,max_iterations:Number($('rounds').value)})});
-const data=await response.json().catch(()=>({detail:'The server returned an unreadable response.'}));if(!response.ok){const detail=Array.isArray(data.detail)?data.detail.map(x=>x.msg).join('; '):data.detail;throw Error(detail||'Request failed with HTTP '+response.status)}
-render(data);$('message').textContent='Mission finished · '+new Date().toLocaleTimeString();
-}catch(error){$('missionStatus').textContent='FAILED';$('message').textContent='Mission could not be completed.';showError(error.message);setStage(0)}finally{button.disabled=false;button.textContent='RUN MISSION ↗'}
+const button=$('runButton');button.disabled=true;button.textContent='STARTING…';$('message').textContent='Submitting mission to the background worker…';$('missionStatus').textContent='QUEUED';setStage(0);
+let activeJobId=null;
+try{
+const response=await fetch('/api/runs',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({brief,max_iterations:Number($('rounds').value)})});
+const submitted=await response.json().catch(()=>({detail:'The server returned an unreadable response.'}));
+if(!response.ok)throw Error(submitted.detail||'Could not queue mission.');
+activeJobId=submitted.job_id;
+button.textContent='RUNNING…';
+const deadline=Date.now()+180000;
+while(Date.now()<deadline){
+await new Promise(resolve=>setTimeout(resolve,1000));
+const poll=await fetch(submitted.poll_url||('/api/runs/'+activeJobId),{headers:{Accept:'application/json'}});
+const job=await poll.json().catch(()=>({error:'The mission status response was unreadable.'}));
+if(!poll.ok)throw Error(job.detail||job.error||'Could not retrieve mission status.');
+$('message').textContent='Mission '+job.status+' · '+activeJobId.slice(0,8);
+$('missionStatus').textContent=job.status.toUpperCase();
+if(job.status==='completed'){render(job.result);$('message').textContent='Mission finished · '+new Date().toLocaleTimeString();break}
+if(job.status==='failed')throw Error(job.error||'Mission failed.');
+}
+if(Date.now()>=deadline)throw Error('Mission is still running. Job ID: '+activeJobId+'. Reload the page and check the job status endpoint.');
+}catch(error){$('missionStatus').textContent='FAILED / PENDING';$('message').textContent='Mission did not return a completed result.';showError(error.message);setStage(0)}finally{button.disabled=false;button.textContent='RUN MISSION ↗'}
 }
 $('runButton').addEventListener('click',runMission);$('brief').addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter')runMission()});
 try{const saved=localStorage.getItem('swarm:lastRun');if(saved){const previous=JSON.parse(saved);render(previous);$('brief').value=previous.brief||'';$('message').textContent='Restored the latest mission from this browser.'}}catch(error){}
