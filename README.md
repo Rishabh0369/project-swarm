@@ -30,7 +30,7 @@ The service is designed to stay on free tiers. API quotas and availability depen
 - **Critic:** non-executing static review for Python syntax issues, selected risky imports/calls, and likely hard-coded credentials.
 - **Workspace:** Critic-approved files are written to a bounded project folder and downloadable ZIP. Paths, file counts, and content sizes are validated.
 - **Tester:** performs non-executing checks for Python syntax, JSON validity, HTML tokenization, and ZIP integrity. Unsupported file types are explicitly marked NOT RUN.
-- **Optimizer:** currently records planning checkpoints; it does not yet rewrite source files or run a true model-driven repair loop.
+- **Optimizer:** runs a bounded Critic-driven repair loop. When static review finds issues, it sends the complete current proposal and findings back to the Developer for a replacement proposal, then reviews again. Each recorded round corresponds to a real review; planning-only fallback creates no fake iterations.
 
 Generated code is never imported or executed by the web service. The current Tester is not a substitute for application runtime tests, browser tests, or security testing. The Critic is a lightweight static reviewer, not a complete security audit.
 
@@ -45,7 +45,10 @@ An isolated execution sandbox, actual application test execution, and persistent
 - `GET /` — command centre.
 - `GET /api/health` — service and provider status; never returns credentials.
 - `GET /api/providers` — configured provider and model status.
-- `POST /api/run` — synchronous mission endpoint for direct API clients.\n- `POST /api/runs` — queue a mission and return a job ID immediately.\n- `GET /api/runs/{job_id}` — poll a background mission until it completes or fails. The in-memory queue is per service process and is not durable across restarts or deploys.\n- Both mission endpoints accept a 10–3,000 character brief and 1–3 actual Critic review rounds.
+- `POST /api/run` — synchronous mission endpoint for direct API clients.
+- `POST /api/runs` — queue a mission and return a job ID immediately.
+- `GET /api/runs/{job_id}` — poll a background mission until it completes or fails. The in-memory queue is per service process and is not durable across restarts or deploys.
+- Both mission endpoints accept a 10–3,000 character brief and 1–3 actual Critic review rounds.
 - `GET /api/workspaces/{run_id}/download` — download an approved project ZIP.
 
 Example request:
