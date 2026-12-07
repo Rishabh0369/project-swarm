@@ -37,7 +37,8 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual(execution_check["status"], "NOT IMPLEMENTED")
         source_check = next(item for item in result["tests"] if item["name"] == "Generated source checks")
         self.assertEqual(source_check["status"], "NOT RUN")
-        self.assertEqual(result["mode"], "planning_only")\n        self.assertEqual(result["agents"][1]["output"]["execution"], "not_run")
+        self.assertEqual(result["mode"], "planning_only")
+        self.assertEqual(result["agents"][1]["output"]["execution"], "not_run")
 
     @patch("swarm.orchestrator.is_configured", return_value=True)
     @patch("swarm.orchestrator.generate_text", return_value=json.dumps(VALID_ARCHITECT_RESPONSE))
@@ -51,7 +52,8 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual(result["status"], "code_proposal_ready")
         self.assertEqual(result["architect_details"]["objective"], "Build a task tracker")
         self.assertEqual(result["plan"][0]["step"], "Build API")
-        self.assertEqual(len(result["iterations"]), 1)\n        self.assertEqual(result["iterations"][0]["action"], "approved")
+        self.assertEqual(len(result["iterations"]), 1)
+        self.assertEqual(result["iterations"][0]["action"], "approved")
         developer = next(agent for agent in result["agents"] if agent["agent"] == "Developer")
         self.assertEqual(developer["mode"], "live_model")
         self.assertEqual(developer["output"]["execution"], "not_executed")
@@ -82,6 +84,24 @@ class OrchestratorTests(unittest.TestCase):
     def test_malformed_implementation_plan_is_rejected(self, _generate, _configured):
         with self.assertRaisesRegex(ValueError, "implementation_plan"):
             orchestrator.run_swarm("Build a task tracker", 1)
+
+
+    @patch("swarm.orchestrator.is_configured", return_value=True)
+    @patch("swarm.orchestrator.generate_text", return_value=json.dumps(VALID_ARCHITECT_RESPONSE))
+    @patch("swarm.developer.generate_text", side_effect=[
+        json.dumps({"summary":"Unsafe first draft","files":[{"path":"app.py","content":"import subprocess\\n"}],"verification_plan":["Review imports"]}),
+        json.dumps({"summary":"Repaired implementation","files":[{"path":"app.py","content":"def main():\\n    return 'ready'\\n"}],"verification_plan":["Check Python syntax"]}),
+    ])
+    def test_critic_findings_trigger_real_developer_repair(self, _developer, _architect, _configured):
+        result = orchestrator.run_swarm("Build a task tracker", 2)
+        self.assertEqual(result["status"], "code_proposal_ready")
+        self.assertEqual(len(result["iterations"]), 2)
+        self.assertEqual(result["iterations"][0]["action"], "developer_repair_requested")
+        self.assertEqual(result["iterations"][1]["action"], "approved")
+        optimizer = next(agent for agent in result["agents"] if agent["agent"] == "Optimizer")
+        self.assertTrue(optimizer["output"]["repair_loop_executed"])
+        developer = next(agent for agent in result["agents"] if agent["agent"] == "Developer")
+        self.assertTrue(developer["output"]["repair_pass"])
 
 
 if __name__ == "__main__":
