@@ -16,12 +16,12 @@ RETRYABLE_HTTP_STATUS = {429, 500, 502, 503, 504}
 MAX_ATTEMPTS = 2
 BASE_RETRY_DELAY_SECONDS = 1.0
 MAX_RETRY_DELAY_SECONDS = 3.0
-MODEL_REQUEST_TIMEOUT_SECONDS = 8
-MODEL_TOTAL_TIMEOUT_SECONDS = 20
-DEFAULT_MODEL = "gemini-3.8-flash"
+MODEL_REQUEST_TIMEOUT_SECONDS = 10
+MODEL_TOTAL_TIMEOUT_SECONDS = 35
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 # A distinct lightweight serving tier gives the fallback chain another route
 # when the regular Flash models are temporarily capacity-constrained.
-DEFAULT_FALLBACK_MODELS = ("gemini-3.6-flash", "gemini-3.5-flash-lite")
+DEFAULT_FALLBACK_MODELS = ("gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.1-flash-lite")
 
 
 class ModelProviderError(RuntimeError):
