@@ -67,7 +67,7 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual(result["status"], "provider_unavailable_simulation")
         self.assertEqual(result["mode"], "offline_fallback")
         self.assertIn("provider_error", result)
-        self.assertIn("no AI-generated code", result["summary"])
+        self.assertIn("no source code was generated", result["summary"])
         self.assertEqual(len(result["agents"]), 5)
 
     @patch("swarm.orchestrator.is_configured", return_value=True)
@@ -89,8 +89,8 @@ class OrchestratorTests(unittest.TestCase):
     @patch("swarm.orchestrator.is_configured", return_value=True)
     @patch("swarm.orchestrator.generate_text", return_value=json.dumps(VALID_ARCHITECT_RESPONSE))
     @patch("swarm.developer.generate_text", side_effect=[
-        json.dumps({"summary":"Unsafe first draft","files":[{"path":"app.py","content":"import subprocess\\n"}],"verification_plan":["Review imports"]}),
-        json.dumps({"summary":"Repaired implementation","files":[{"path":"app.py","content":"def main():\\n    return 'ready'\\n"}],"verification_plan":["Check Python syntax"]}),
+        json.dumps({"summary":"Unsafe first draft","files":[{"path":"app.py","content":"import subprocess" + chr(10)}],"verification_plan":["Review imports"]}),
+        json.dumps({"summary":"Repaired implementation","files":[{"path":"app.py","content":"def main():" + chr(10) + "    return 'ready'" + chr(10)}],"verification_plan":["Check Python syntax"]}),
     ])
     def test_critic_findings_trigger_real_developer_repair(self, _developer, _architect, _configured):
         result = orchestrator.run_swarm("Build a task tracker", 2)
