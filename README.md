@@ -1,6 +1,6 @@
 # Project SWARM
 
-SWARM is an early-stage multi-agent software-development system. Version 0.2 adds a configurable, model-backed Architect Agent using the Gemini Interactions API. Until a provider key is configured, SWARM safely remains in deterministic simulation mode.
+SWARM is an early-stage multi-agent software-development system. Version 0.3 supports a configurable model-backed Architect Agent using OpenAI Responses or Gemini Interactions APIs. Until a provider key is configured, SWARM safely remains in deterministic simulation mode.
 
 ## Run locally
 
@@ -62,3 +62,11 @@ Example:
 2. Persistent mission and agent-message storage.
 3. Scoped workspace and safe file operations.
 4. Isolated execution, automated tests, and review/repair loops.
+
+## Model provider selection
+
+Gemini remains the default provider. To opt into OpenAI, set `MODEL_PROVIDER=openai` and `OPENAI_API_KEY` in the server environment. Optionally set `OPENAI_MODEL`; the default is `gpt-6.2-sol`. When OpenAI encounters a transient service or network failure, SWARM can fall back to the configured Gemini models if `GEMINI_API_KEY` is present. Authentication and invalid-request errors do not trigger fallback.
+
+OpenAI API usage is billed separately from ChatGPT subscriptions. Do not select OpenAI until you have checked your API billing/credits and explicitly decided to use it. Keys must remain in server-side environment variables and must never be committed or exposed in the browser. The adapter uses the official Responses API and Python's standard library. Its retry policy is limited to two attempts with short backoff and a bounded request timeout.
+
+Official API reference: https://developers.openai.com/api/reference/resources/responses/methods/create

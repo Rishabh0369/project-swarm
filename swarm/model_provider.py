@@ -13,9 +13,9 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 RETRYABLE_HTTP_STATUS = {429, 500, 502, 503, 504}
-MAX_ATTEMPTS = 3
-BASE_RETRY_DELAY_SECONDS = 1.0
-MAX_RETRY_DELAY_SECONDS = 8.0
+MAX_ATTEMPTS = 2
+BASE_RETRY_DELAY_SECONDS = 0.5
+MAX_RETRY_DELAY_SECONDS = 1.5
 DEFAULT_MODEL = "gemini-3.8-flash"
 DEFAULT_FALLBACK_MODELS = ("gemini-3.6-flash",)
 
@@ -42,17 +42,21 @@ def _configured_models():
 
 
 def is_configured() -> bool:
-    return bool(os.getenv("GEMINI_API_KEY"))
+    selected = os.getenv("MODEL_PROVIDER", "gemini").strip().lower()
+    return bool(os.getenv("OPENAI_API_KEY")) if selected == "openai" else bool(os.getenv("GEMINI_API_KEY"))
 
 
 def provider_status() -> dict:
     primary, fallbacks = _configured_models()
+    selected = os.getenv("MODEL_PROVIDER", "gemini").strip().lower()
     configured = is_configured()
+    model = os.getenv("OPENAI_MODEL", "gpt-6.2-sol") if selected == "openai" else primary
     return {
-        "provider": "gemini" if configured else None,
+        "provider": selected if configured else None,
         "configured": configured,
-        "model": primary if configured else None,
-        "fallback_models": fallbacks if configured else [],
+        "model": model if configured else None,
+        "fallback_provider": "gemini" if selected == "openai" and os.getenv("GEMINI_API_KEY") else None,
+        "fallback_models": fallbacks if configured and selected == "gemini" else [],
         "mode": "live" if configured else "simulation",
     }
 
@@ -102,7 +106,7 @@ def _request_model(prompt: str, api_key: str, model: str):
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
-            with urlopen(request, timeout=45) as response:
+            with urlopen(request, timeout=12) as response:
                 return json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:1200]
@@ -148,7 +152,7 @@ def _extract_text(result: dict, model: str) -> str:
     return output.strip()
 
 
-def generate_text(prompt: str) -> str:
+def _generate_gemini_text(prompt: str) -> str:
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise ModelProviderError(
@@ -173,3 +177,23 @@ def generate_text(prompt: str) -> str:
     raise ModelProviderError(
         f"All configured Gemini models failed transiently ({tried}). {details}"
     )
+
+def generate_text(prompt: str) -> str:
+    selected = os.getenv("MODEL_PROVIDER", "gemini").strip().lower()
+    if selected == "openai":
+        from .openai_provider import generate_text as openai_generate
+        from .openai_provider import OpenAIProviderError, TransientOpenAIError
+        try:
+            return openai_generate(prompt)
+        except TransientOpenAIError as exc:
+            if os.getenv("GEMINI_API_KEY"):
+                try:
+                    return _generate_gemini_text(prompt)
+                except ModelProviderError as fallback_exc:
+                    raise ModelProviderError("OpenAI failed and Gemini fallback failed: " + str(fallback_exc)) from fallback_exc
+            raise ModelProviderError("OpenAI failed and Gemini fallback is not configured: " + str(exc)) from exc
+        except OpenAIProviderError as exc:
+            raise ModelProviderError(str(exc)) from exc
+    if selected != "gemini":
+        raise ModelProviderError("Unsupported MODEL_PROVIDER. Use 'gemini' or 'openai'.")
+    return _generate_gemini_text(prompt)

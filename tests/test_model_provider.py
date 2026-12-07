@@ -70,16 +70,16 @@ class RetryTests(unittest.TestCase):
     })
     @patch("swarm.model_provider.time.sleep")
     @patch("swarm.model_provider.urlopen")
-    def test_stops_after_three_transient_failures(self, urlopen_mock, sleep_mock):
+    def test_stops_after_two_transient_failures(self, urlopen_mock, sleep_mock):
         urlopen_mock.side_effect = [
-            http_error(503), http_error(503), http_error(503)
+            http_error(503), http_error(503)
         ]
 
-        with self.assertRaisesRegex(model_provider.ModelProviderError, "after 3 attempts"):
+        with self.assertRaisesRegex(model_provider.ModelProviderError, "after 2 attempts"):
             model_provider.generate_text("plan this")
 
-        self.assertEqual(urlopen_mock.call_count, 3)
-        self.assertEqual(sleep_mock.call_count, 2)
+        self.assertEqual(urlopen_mock.call_count, 2)
+        self.assertEqual(sleep_mock.call_count, 1)
 
     @patch.dict("os.environ", {
         "GEMINI_API_KEY": "test-key",
@@ -92,7 +92,7 @@ class RetryTests(unittest.TestCase):
         self, urlopen_mock, sleep_mock
     ):
         urlopen_mock.side_effect = [
-            http_error(503), http_error(503), http_error(503),
+            http_error(503), http_error(503),
             FakeResponse({"output_text": "Fallback plan"}),
         ]
 
@@ -104,7 +104,7 @@ class RetryTests(unittest.TestCase):
         ]
         self.assertEqual(
             request_models,
-            ["gemini-primary"] * 3 + ["gemini-fallback"],
+            ["gemini-primary"] * 2 + ["gemini-fallback"],
         )
         self.assertEqual(model_provider.provider_status()["fallback_models"], [
             "gemini-fallback"
@@ -130,3 +130,15 @@ class RetryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    @patch.dict("os.environ", {
+        "MODEL_PROVIDER": "openai",
+        "OPENAI_API_KEY": "test-openai-key",
+    })
+    @patch("swarm.model_provider.urlopen")
+    def test_openai_responses_api_is_used_when_selected(self, urlopen_mock):
+        urlopen_mock.return_value = FakeResponse({"output_text": "OpenAI plan"})
+        self.assertEqual(model_provider.generate_text("plan this"), "OpenAI plan")
+        request = urlopen_mock.call_args.args[0]
+        self.assertEqual(request.full_url, "https://api.openai.com/v1/responses")
+        self.assertEqual(request.get_header("Authorization"), "Bearer test-openai-key")
