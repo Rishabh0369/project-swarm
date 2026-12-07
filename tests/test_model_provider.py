@@ -97,7 +97,7 @@ class RetryTests(unittest.TestCase):
         ]
 
         self.assertEqual(model_provider.generate_text("plan this"), "Fallback plan")
-        self.assertEqual(urlopen_mock.call_count, 4)
+        self.assertEqual(urlopen_mock.call_count, 3)
         request_models = [
             json.loads(call.args[0].data.decode("utf-8"))["model"]
             for call in urlopen_mock.call_args_list
@@ -128,17 +128,18 @@ class RetryTests(unittest.TestCase):
         sleep_mock.assert_not_called()
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     @patch.dict("os.environ", {
         "MODEL_PROVIDER": "openai",
         "OPENAI_API_KEY": "test-openai-key",
     })
-    @patch("swarm.model_provider.urlopen")
+    @patch("swarm.openai_provider.urlopen")
     def test_openai_responses_api_is_used_when_selected(self, urlopen_mock):
         urlopen_mock.return_value = FakeResponse({"output_text": "OpenAI plan"})
         self.assertEqual(model_provider.generate_text("plan this"), "OpenAI plan")
         request = urlopen_mock.call_args.args[0]
         self.assertEqual(request.full_url, "https://api.openai.com/v1/responses")
         self.assertEqual(request.get_header("Authorization"), "Bearer test-openai-key")
+
+
+if __name__ == "__main__":
+    unittest.main()

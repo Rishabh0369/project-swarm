@@ -23,7 +23,7 @@ The adapter uses Google's REST Interactions API and Python's standard library; n
 
 ### Transient API failure handling and fallback
 
-Gemini HTTP 429, 500, 502, 503, and 504 responses, plus network timeouts/connection failures, are retried up to three total attempts per model with exponential backoff and jitter. A valid `Retry-After` header is respected (bounded to eight seconds). After the primary model exhausts its retry budget on a transient failure, SWARM tries each configured fallback model in order, with the same bounded retry policy. Authentication, permission, invalid-request, and other non-transient errors fail immediately and do not trigger fallback. This improves resilience but cannot guarantee recovery when Google's service or account quota is unavailable.
+Gemini HTTP 429, 500, 502, 503, and 504 responses, plus network timeouts/connection failures, are retried up to two total attempts per model with short exponential backoff and jitter. A valid `Retry-After` header is respected (bounded to 1.5 seconds). After the primary model exhausts its retry budget on a transient failure, SWARM tries each configured fallback model in order, with the same bounded retry policy. Authentication, permission, invalid-request, and other non-transient errors fail immediately and do not trigger fallback. This improves resilience but cannot guarantee recovery when Google's service or account quota is unavailable.
 
 The default fallback `gemini-3.6-flash` is listed by Google's current model/pricing documentation as a free-tier model and is shown in Interactions API model guidance. Model access and quotas remain account-dependent.
 
