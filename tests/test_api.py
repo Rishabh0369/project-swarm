@@ -43,6 +43,20 @@ class ApiContractTests(unittest.TestCase):
         self.assertEqual(response.json()["run_id"], "test-run")
         run_mock.assert_called_once_with("Build a task tracker", 2)
 
+    @patch("swarm.jobs.run_swarm", return_value={"status": "code_proposal_ready"})
+    def test_background_mission_endpoint_returns_pollable_result(self, _run_mock):
+        submitted = self.client.post(
+            "/api/runs",
+            json={"brief": "Build a task tracker", "max_iterations": 2},
+        )
+        self.assertEqual(submitted.status_code, 202)
+        job_id = submitted.json()["job_id"]
+        status = self.client.get(f"/api/runs/{job_id}")
+        self.assertEqual(status.status_code, 200)
+        self.assertEqual(status.json()["status"], "completed")
+        self.assertEqual(status.json()["result"]["status"], "code_proposal_ready")
+        _run_mock.assert_called_once_with("Build a task tracker", 2)
+
     def test_invalid_mission_lengths_are_rejected(self):
         short = self.client.post("/api/run", json={"brief": "tiny"})
         long = self.client.post("/api/run", json={"brief": "x" * 3001})
