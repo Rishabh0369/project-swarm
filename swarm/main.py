@@ -7,7 +7,8 @@ from pydantic import BaseModel, Field
 
 from .model_provider import ModelProviderError, provider_status
 from .orchestrator import run_swarm
-from .workspace import get_workspace_archive\nfrom .jobs import create_job, execute_job, get_job
+from .workspace import get_workspace_archive
+from .jobs import create_job, execute_job, get_job
 
 app = FastAPI(title="Project SWARM", version="0.2.0")
 
