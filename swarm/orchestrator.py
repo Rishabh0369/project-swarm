@@ -195,7 +195,7 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
         {"name": "Generated-code execution and runtime tests", "status": "NOT IMPLEMENTED"},
     ]
     tests.extend(tester_output)
-    result = {
+    agents.append(_agent(\n        "Tester",\n        "Runs non-executing source checks and verifies the approved ZIP archive.",\n        tests,\n        "static_verification" if developer_output else "not_run",\n    ))\n    result = {
         "run_id": run_id, "created_at": created_at, "status": status, "mode": mode,
         "brief": clean_brief, "summary": summary, "architecture": architecture,
         "plan": plan, "agents": agents, "iterations": iterations, "tests": tests,
