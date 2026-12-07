@@ -38,7 +38,7 @@ Generated code is never imported or executed by the web service. The current Tes
 
 The workspace currently uses the service filesystem under `/tmp/swarm-workspaces` by default. On free Render instances this storage is ephemeral and may be lost after restart or redeploy. Do not treat it as durable project storage.
 
-An isolated execution sandbox, actual application test execution, persistent mission history, and a model-driven Developer–Critic repair loop are not implemented yet. These are explicit engineering gaps, not completed features.
+An isolated execution sandbox, actual application test execution, and persistent mission history are not implemented yet. The repair loop is model-backed and only runs when the provider responds; it does not execute generated code. These are explicit engineering gaps, not completed features.
 
 ## API
 
