@@ -1,13 +1,13 @@
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .model_provider import ModelProviderError, provider_status
 from .orchestrator import run_swarm
-from .workspace import get_workspace_archive
+from .workspace import get_workspace_archive\nfrom .jobs import create_job, execute_job, get_job
 
 app = FastAPI(title="Project SWARM", version="0.2.0")
 
@@ -48,6 +48,21 @@ def create_run(request: ProjectRequest):
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=502, detail=f"Model output validation failed: {exc}") from exc
+
+
+@app.post("/api/runs", status_code=202)
+def create_background_run(request: ProjectRequest, background_tasks: BackgroundTasks):
+    job_id = create_job()
+    background_tasks.add_task(execute_job, job_id, request.brief, request.max_iterations)
+    return {"job_id": job_id, "status": "queued", "poll_url": f"/api/runs/{job_id}"}
+
+
+@app.get("/api/runs/{job_id}")
+def read_background_run(job_id: str):
+    job = get_job(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Mission job not found or expired.")
+    return job
 
 
 @app.get("/api/workspaces/{run_id}/download")
