@@ -61,7 +61,8 @@ def provider_status() -> dict:
         "model": model if configured else None,
         "fallback_provider": "gemini" if selected == "openai" and os.getenv("GEMINI_API_KEY") else None,
         "fallback_models": fallbacks if configured and selected == "gemini" else [],
-        "availability": "unknown" if configured else "not_configured",\n        "mode": "configured_unverified" if configured else "planning_only",
+        "availability": "unknown" if configured else "not_configured",
+        "mode": "configured_unverified" if configured else "planning_only",
     }
 
 
