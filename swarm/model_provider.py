@@ -148,6 +148,61 @@ def _request_model(prompt: str, api_key: str, model: str, deadline: float):
             ) from exc
 
 
+
+def _request_generate_content(prompt: str, api_key: str, model: str, deadline: float):
+    """Fallback transport using Gemini's standard generateContent REST API."""
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise _TransientModelProviderError(
+            f"generateContent fallback deadline reached before {model} could respond."
+        )
+    payload = json.dumps({
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}]
+    }).encode("utf-8")
+    request = Request(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        data=payload,
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=min(MODEL_REQUEST_TIMEOUT_SECONDS, remaining)) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:1000]
+        message = f"Gemini generateContent for {model} returned HTTP {exc.code}: {detail}"
+        if exc.code in RETRYABLE_HTTP_STATUS:
+            raise _TransientModelProviderError(message) from exc
+        raise ModelProviderError(message) from exc
+    except (URLError, TimeoutError) as exc:
+        raise _TransientModelProviderError(
+            f"Gemini generateContent for {model} could not complete: {exc}"
+        ) from exc
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ModelProviderError(
+            f"Gemini generateContent for {model} returned unreadable JSON."
+        ) from exc
+
+    candidates = result.get("candidates") or []
+    for candidate in candidates:
+        content = candidate.get("content") or {}
+        for part in content.get("parts") or []:
+            if part.get("text"):
+                return part["text"].strip()
+    prompt_feedback = result.get("promptFeedback") or {}
+    block_reason = prompt_feedback.get("blockReason")
+    if block_reason:
+        raise ModelProviderError(
+            f"Gemini generateContent for {model} blocked the prompt: {block_reason}."
+        )
+    raise ModelProviderError(
+        f"Gemini generateContent for {model} returned no text candidate."
+    )
+
+
 def _extract_text(result: dict, model: str) -> str:
     if result.get("status") == "failed":
         raise ModelProviderError(
@@ -188,6 +243,16 @@ def _generate_gemini_text(prompt: str) -> str:
             return _extract_text(result, model)
         except _TransientModelProviderError as exc:
             failures.append(str(exc))
+            # A separate REST transport can recover when the Interactions
+            # endpoint is degraded while the model itself remains available.
+            try:
+                fallback_text = _request_generate_content(
+                    prompt, api_key, model, deadline
+                )
+                if fallback_text:
+                    return fallback_text
+            except _TransientModelProviderError as transport_exc:
+                failures.append(str(transport_exc))
             if index == len(models) - 1:
                 break
             continue
