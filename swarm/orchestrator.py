@@ -6,6 +6,7 @@ import json
 from .developer import generate_code_proposal
 from .reviewer import review_proposal
 from .model_provider import generate_text, is_configured, ModelProviderError
+from .workspace import persist_approved_proposal
 
 
 def _agent(name: str, role: str, output, mode: str = "simulation") -> dict:
@@ -129,6 +130,12 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
             architect_output["provider_error"] = provider_failure
             architecture["model_provider"] = "Temporarily unavailable; offline fallback used"
 
+    workspace = None
+    if developer_output and critic_output and critic_output.get("approved"):
+        workspace = persist_approved_proposal(run_id, developer_output, critic_output)
+        developer_output["persistence"] = "saved_to_workspace"
+        developer_output["workspace"] = workspace
+
     agents = [
         _agent("Architect", "Converts the brief into a structured technical plan.", architect_output, architect_mode),
         _agent("Developer", "Generates bounded, reviewable source-file proposals; does not write or execute them.", developer_output or {
@@ -158,7 +165,7 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
         {"name": "Model-backed Developer code proposal", "status": "PASS" if developer_output else "NOT CONFIGURED"},
         {"name": "Proposal path and size validation", "status": "PASS" if developer_output else "NOT RUN"},
         {"name": "Critic static syntax and safety review", "status": "PASS" if critic_output and critic_output["approved"] else "REVIEW REQUIRED" if critic_output else "NOT RUN"},
-        {"name": "Writing generated files to a workspace", "status": "NOT IMPLEMENTED"},
+        {"name": "Writing Critic-approved files to a workspace", "status": "PASS" if workspace else "BLOCKED" if developer_output else "NOT RUN"},
         {"name": "Generated-code execution and runtime tests", "status": "NOT IMPLEMENTED"},
     ]
     agents.append(_agent("Tester", "Reports workflow checks and current capability gaps.", tests))
@@ -167,10 +174,12 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
         "brief": clean_brief, "summary": summary, "architecture": architecture,
         "plan": plan, "agents": agents, "iterations": iterations, "tests": tests,
         "next_steps": [
-            "Persist Critic-approved Developer proposals in isolated project workspaces.",
+            "Add durable external storage for project workspaces.",
             "Add isolated code execution and automated test reporting.",
         ],
     }
+    if workspace:
+        result["workspace"] = workspace
     if live_model:
         result["architect_details"] = architect_output
     if provider_failure:
