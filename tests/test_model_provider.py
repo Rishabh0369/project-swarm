@@ -138,12 +138,12 @@ class RetryTests(unittest.TestCase):
     @patch("swarm.model_provider.urlopen")
     def test_generate_content_transport_recovers_after_interactions_503(self, urlopen_mock, _sleep):
         urlopen_mock.side_effect = [
-            http_error(503),
+            http_error(503), http_error(503),
             FakeResponse({"candidates": [{"content": {"parts": [{"text": "Recovered plan"}]}}]}),
         ]
         self.assertEqual(model_provider.generate_text("plan this"), "Recovered plan")
-        self.assertEqual(urlopen_mock.call_count, 2)
-        self.assertIn(":generateContent", urlopen_mock.call_args_list[1].args[0].full_url)
+        self.assertEqual(urlopen_mock.call_count, 3)
+        self.assertIn(":generateContent", urlopen_mock.call_args_list[2].args[0].full_url)
 
     @patch.dict("os.environ", {}, clear=True)
     def test_default_fallback_chain_includes_flash_lite(self):
