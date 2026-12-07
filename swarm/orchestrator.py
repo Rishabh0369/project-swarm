@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 import json
 
-from .developer import generate_code_proposal
+from .developer import generate_code_proposal, repair_code_proposal
 from .reviewer import review_proposal
 from .model_provider import generate_text, is_configured, ModelProviderError
 from .workspace import persist_approved_proposal, get_workspace_archive
@@ -71,6 +71,7 @@ USER BRIEF:
 
 
 def run_swarm(brief: str, max_iterations: int = 2) -> dict:
+    """Run a bounded, real review/repair loop when a model is configured."""
     clean_brief = " ".join(brief.split())
     run_id = str(uuid4())
     created_at = datetime.now(timezone.utc).isoformat()
@@ -78,6 +79,7 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
     developer_output = None
     critic_output = None
     provider_failure = None
+    iterations = []
 
     if live_model:
         try:
@@ -85,7 +87,27 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
             plan = architect_output["implementation_plan"]
             architecture = architect_output["architecture"]
             developer_output = generate_code_proposal(clean_brief, architect_output)
-            critic_output = review_proposal(developer_output)
+
+            for number in range(1, max_iterations + 1):
+                critic_output = review_proposal(developer_output)
+                round_record = {
+                    "iteration": number,
+                    "review_status": critic_output["status"],
+                    "findings": critic_output["findings"],
+                    "action": "approved" if critic_output["approved"] else "repair_required",
+                }
+                if critic_output["approved"]:
+                    iterations.append(round_record)
+                    break
+                if number < max_iterations:
+                    developer_output = repair_code_proposal(
+                        clean_brief, architect_output, developer_output,
+                        critic_output["findings"],
+                    )
+                    round_record["action"] = "developer_repair_requested"
+                else:
+                    round_record["action"] = "blocked_findings_remain"
+                iterations.append(round_record)
         except ModelProviderError as exc:
             if "All configured Gemini models failed transiently" not in str(exc):
                 raise
@@ -95,41 +117,43 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
     if live_model:
         architect_mode = "live_model"
         developer_mode = "live_model"
+        optimizer_mode = "live_repair_loop"
         summary = (
-            "Architect produced a technical specification, Developer proposed source files, Critic approved them, and SWARM saved them to a downloadable workspace. Code has not been executed."
+            "Developer generated source files, Critic approved them, and SWARM saved the reviewed project. Static checks ran; generated code was not executed."
             if critic_output["approved"] else
-            "Developer proposed source files, but Critic found issues that require review. No workspace was created."
+            "Developer generated source files, but Critic findings remain after the configured review/repair rounds. No workspace was created."
         )
         status = "code_proposal_ready" if critic_output["approved"] else "code_proposal_needs_review"
-        mode = "live_architect_and_developer"
+        mode = "live_architect_developer_critic_repair"
     else:
         plan = [
             "Extract the objective, target users, constraints, and success criteria.",
             "Separate essential features from optional enhancements.",
             "Propose a maintainable application architecture and component boundaries.",
             "Turn the requirements into an ordered implementation plan.",
-            "Review risks, identify missing decisions, and define verification steps.",
+            "Review risks and define verification steps.",
         ]
         architecture = {
             "frontend": "HTML, CSS and JavaScript",
             "backend": "Python + FastAPI",
-            "agent_execution": "Deterministic simulation; no model provider connected",
+            "agent_execution": "Offline planning only; no model response available",
             "persistence": "Not implemented",
             "code_execution": "Not implemented",
         }
         architect_output = {"objective": clean_brief, "assumptions": ["The first release should prioritize a working vertical slice."], "plan": plan}
         architect_mode = "simulation"
         developer_mode = "simulation"
+        optimizer_mode = "not_run"
         summary = (
-            "Gemini is temporarily unavailable. SWARM returned an offline planning result instead of failing the mission; no AI-generated code was produced."
+            "The configured model provider was unavailable. This result is planning-only; no source code was generated."
             if provider_failure else
-            "SWARM completed a simulated planning workflow. Configure a model provider to activate live code proposals."
+            "No model provider is configured. This result is planning-only; no source code was generated."
         )
-        status = "provider_unavailable_simulation" if provider_failure else "simulation_complete"
-        mode = "offline_fallback" if provider_failure else "deterministic_simulation"
+        status = "provider_unavailable_simulation" if provider_failure else "provider_not_configured"
+        mode = "offline_fallback" if provider_failure else "planning_only"
         if provider_failure:
             architect_output["provider_error"] = provider_failure
-            architecture["model_provider"] = "Temporarily unavailable; offline fallback used"
+            architecture["model_provider"] = "Unavailable; no code-generation steps were run"
 
     workspace = None
     if developer_output and critic_output and critic_output.get("approved"):
@@ -147,50 +171,37 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
 
     agents = [
         _agent("Architect", "Converts the brief into a structured technical plan.", architect_output, architect_mode),
-        _agent("Developer", "Generates bounded source files; Critic-approved proposals are saved to a downloadable workspace, never executed.", developer_output or {
-            "architecture": architecture,
-            "implementation_order": ["Establish the application skeleton.", "Implement the highest-value user workflow.", "Add automated tests and error handling.", "Document setup and operational constraints."],
-            "execution": "not_implemented",
+        _agent("Developer", "Generates source files and applies Critic-directed repairs.", developer_output or {
+            "execution": "not_run",
+            "reason": "No live model response was available; no source files were generated.",
         }, developer_mode),
-        _agent("Critic", "Performs static syntax and safety checks without executing generated code.", critic_output or [
-            {"risk": "The brief may omit measurable acceptance criteria.", "response": "Define observable outcomes before implementation."},
-            {"risk": "A simulated workflow can be mistaken for real autonomous development.", "response": "Expose each agent's execution mode."},
-            {"risk": "Generated code is unsafe without isolation and validation.", "response": "Do not execute generated code until a sandbox exists."},
-        ], "static_review" if critic_output else "simulation"),
+        _agent("Critic", "Performs independent non-executing static syntax and safety checks.", critic_output or {
+            "status": "not_run", "approved": False, "findings": [],
+            "summary": "No generated proposal was available to review.",
+        }, "static_review" if critic_output else "not_run"),
+        _agent("Optimizer", "Coordinates bounded Developer repair passes from Critic findings.", {
+            "rounds": iterations,
+            "repair_loop_executed": bool(iterations),
+            "note": "A round is recorded only when a real review occurred; no placeholder iterations are created.",
+        }, optimizer_mode),
     ]
-    iterations = []
-    for number in range(1, max_iterations + 1):
-        iterations.append({"iteration": number, "changes": [
-            "Rechecked scope against the stated objective.",
-            "Made implementation steps more testable.",
-            "Carried unresolved risks into the delivery checklist.",
-        ]})
-    agents.append(_agent("Optimizer", "Refines the plan using the review findings.", iterations))
     tests = [
         {"name": "Mission input accepted by workflow", "status": "PASS"},
-        {"name": "All five agent roles represented", "status": "PASS"},
-        {"name": "Requested iteration count respected", "status": "PASS"},
         {"name": "Live model-backed Architect", "status": "PASS" if live_model else "UNAVAILABLE" if provider_failure else "NOT CONFIGURED"},
         {"name": "Model-backed Developer code proposal", "status": "PASS" if developer_output else "UNAVAILABLE" if provider_failure else "NOT CONFIGURED"},
-        {"name": "Proposal path and size validation", "status": "PASS" if developer_output else "NOT RUN"},
         {"name": "Critic static syntax and safety review", "status": "PASS" if critic_output and critic_output["approved"] else "REVIEW REQUIRED" if critic_output else "NOT RUN"},
+        {"name": "Developer repair loop", "status": "PASS" if any(x["action"] == "developer_repair_requested" for x in iterations) else "NOT NEEDED" if critic_output and critic_output["approved"] else "NOT RUN" if not iterations else "BLOCKED"},
         {"name": "Writing Critic-approved files to a workspace", "status": "PASS" if workspace else "BLOCKED" if developer_output else "NOT RUN"},
         {"name": "Generated-code execution and runtime tests", "status": "NOT IMPLEMENTED"},
     ]
     tests.extend(tester_output)
-    agents.append(_agent(
-        "Tester",
-        "Runs non-executing Python/JSON/HTML checks and verifies the approved ZIP archive.",
-        tests,
-        "static_verification" if developer_output else "simulation",
-    ))
     result = {
         "run_id": run_id, "created_at": created_at, "status": status, "mode": mode,
         "brief": clean_brief, "summary": summary, "architecture": architecture,
         "plan": plan, "agents": agents, "iterations": iterations, "tests": tests,
         "next_steps": [
-            "Add durable external storage for project workspaces.",
-            "Add isolated code execution and automated test reporting.",
+            "Add an isolated execution environment for generated projects.",
+            "Run project-specific tests and report runtime failures before delivery.",
         ],
     }
     if workspace:
