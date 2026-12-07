@@ -20,6 +20,16 @@ uvicorn swarm.main:app --host 0.0.0.0 --port 8000
 
 The adapter uses Google's REST Interactions API and Python's standard library; no additional package is required. Free-tier availability, quotas, and supported models depend on Google's current account and region policies. Do not enable billing or a paid tier for this project.
 
+### Transient API failure handling
+
+Gemini HTTP 429, 500, 502, 503, and 504 responses, plus network timeouts/connection failures, are retried up to three total attempts with exponential backoff and jitter. A valid `Retry-After` header is respected (bounded to eight seconds). Authentication, permission, invalid-request, and other non-transient errors fail immediately. This is a bounded resilience measure, not a guarantee that an overloaded upstream model will recover.
+
+Run the offline provider tests with:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
 ## API
 
 - `GET /api/health` — service and provider status (never exposes credentials).
