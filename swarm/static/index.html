@@ -53,6 +53,7 @@ function setStage(active,completed=false){stages.forEach((el,i)=>{el.classList.t
 function showError(message){$('error').textContent=message}
 async function checkHealth(){try{const response=await fetch('/api/health',{headers:{Accept:'application/json'}});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();$('connection').textContent='API ONLINE';$('sideHealth').textContent='ONLINE';$('healthDot').style.background='var(--green)';$('healthDot').title=data.version||'Healthy'}catch(error){$('connection').textContent='API UNAVAILABLE';$('sideHealth').textContent='OFFLINE';$('healthDot').style.background='var(--red)'}}
 function render(data){
+try{const snapshot=JSON.stringify(data);if(snapshot.length<1500000)localStorage.setItem('swarm:lastRun',snapshot)}catch(error){$('message').textContent='Mission completed; browser storage is unavailable or full.'}
 const developer=data.agents.find(agent=>agent.agent==='Developer');
 const proposal=developer&&developer.output&&Array.isArray(developer.output.files)?developer.output:null;
 const codePanel=$('codePanel'),codeFiles=$('codeFiles');codeFiles.replaceChildren();
@@ -75,5 +76,7 @@ const data=await response.json().catch(()=>({detail:'The server returned an unre
 render(data);$('message').textContent='Mission finished · '+new Date().toLocaleTimeString();
 }catch(error){$('missionStatus').textContent='FAILED';$('message').textContent='Mission could not be completed.';showError(error.message);setStage(0)}finally{button.disabled=false;button.textContent='RUN MISSION ↗'}
 }
-$('runButton').addEventListener('click',runMission);$('brief').addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter')runMission()});checkHealth();setInterval(checkHealth,30000);
+$('runButton').addEventListener('click',runMission);$('brief').addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter')runMission()});
+try{const saved=localStorage.getItem('swarm:lastRun');if(saved){const previous=JSON.parse(saved);render(previous);$('brief').value=previous.brief||'';$('message').textContent='Restored the latest mission from this browser.'}}catch(error){localStorage.removeItem('swarm:lastRun')}
+checkHealth();setInterval(checkHealth,30000);
 </script></body></html>
