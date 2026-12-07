@@ -40,7 +40,7 @@ class OrchestratorTests(unittest.TestCase):
     @patch("swarm.orchestrator.generate_text", return_value=json.dumps(VALID_ARCHITECT_RESPONSE))
     @patch("swarm.developer.generate_text", return_value=json.dumps({
         "summary": "Initial task tracker implementation",
-        "files": [{"path": "app.py", "content": "from fastapi import FastAPI\\napp = FastAPI()\\n"}],
+        "files": [{"path": "app.py", "content": "from fastapi import FastAPI\napp = FastAPI()\n"}],
         "verification_plan": ["Run API tests"],
     }))
     def test_live_architect_and_developer_use_structured_model_responses(self, _developer, _generate, _configured):
