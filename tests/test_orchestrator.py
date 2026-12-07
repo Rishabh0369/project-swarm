@@ -1,0 +1,56 @@
+"""Offline tests for SWARM's orchestration contract."""
+import json
+import unittest
+from unittest.mock import patch
+
+from swarm import orchestrator
+
+
+VALID_ARCHITECT_RESPONSE = {
+    "objective": "Build a task tracker",
+    "target_users": ["Small teams"],
+    "requirements": ["Create tasks"],
+    "assumptions": ["Single workspace"],
+    "architecture": {
+        "frontend": "HTML",
+        "backend": "FastAPI",
+        "data_storage": "SQLite",
+        "integrations": [],
+    },
+    "implementation_plan": [
+        {"step": "Build API", "deliverable": "Working task endpoints"}
+    ],
+    "acceptance_criteria": ["A task can be created"],
+    "risks": [{"risk": "Data loss", "mitigation": "Backups"}],
+}
+
+
+class OrchestratorTests(unittest.TestCase):
+    @patch("swarm.orchestrator.is_configured", return_value=False)
+    def test_simulation_returns_five_roles_and_requested_iterations(self, _configured):
+        result = orchestrator.run_swarm("Build a task tracker", 3)
+        self.assertEqual(result["status"], "simulation_complete")
+        self.assertEqual(len(result["agents"]), 5)
+        self.assertEqual(len(result["iterations"]), 3)
+        self.assertEqual(result["tests"][0]["status"], "PASS")
+        self.assertEqual(result["tests"][-2]["status"], "NOT IMPLEMENTED")
+        self.assertTrue(all(agent["mode"] == "simulation" for agent in result["agents"][1:]))
+
+    @patch("swarm.orchestrator.is_configured", return_value=True)
+    @patch("swarm.orchestrator.generate_text", return_value=json.dumps(VALID_ARCHITECT_RESPONSE))
+    def test_live_architect_uses_structured_model_response(self, _generate, _configured):
+        result = orchestrator.run_swarm("Build a task tracker", 2)
+        self.assertEqual(result["status"], "partial_live_complete")
+        self.assertEqual(result["architect_details"]["objective"], "Build a task tracker")
+        self.assertEqual(result["plan"][0]["step"], "Build API")
+        self.assertEqual(result["iterations"].__len__(), 2)
+
+    @patch("swarm.orchestrator.is_configured", return_value=True)
+    @patch("swarm.orchestrator.generate_text", return_value='{"objective":"missing fields"}')
+    def test_invalid_architect_contract_fails_clearly(self, _generate, _configured):
+        with self.assertRaisesRegex(ValueError, "missing required structured fields"):
+            orchestrator.run_swarm("Build a task tracker", 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
