@@ -16,7 +16,8 @@ RETRYABLE_HTTP_STATUS = {429, 500, 502, 503, 504}
 MAX_ATTEMPTS = 2
 BASE_RETRY_DELAY_SECONDS = 1.0
 MAX_RETRY_DELAY_SECONDS = 3.0
-MODEL_REQUEST_TIMEOUT_SECONDS = 20
+MODEL_REQUEST_TIMEOUT_SECONDS = 8
+MODEL_TOTAL_TIMEOUT_SECONDS = 20
 DEFAULT_MODEL = "gemini-3.8-flash"
 # A distinct lightweight serving tier gives the fallback chain another route
 # when the regular Flash models are temporarily capacity-constrained.
@@ -82,16 +83,20 @@ def _retry_after_seconds(error: HTTPError):
             return None
 
 
-def _backoff(attempt: int, retry_after=None):
+def _backoff(attempt: int, retry_after=None, remaining=None):
     if retry_after is not None:
         delay = retry_after
     else:
         delay = min(BASE_RETRY_DELAY_SECONDS * (2 ** (attempt - 1)), MAX_RETRY_DELAY_SECONDS)
         delay = random.uniform(delay * 0.75, delay * 1.25)
-    time.sleep(min(delay, MAX_RETRY_DELAY_SECONDS))
+    delay = min(delay, MAX_RETRY_DELAY_SECONDS)
+    if remaining is not None:
+        delay = min(delay, max(0.0, remaining))
+    if delay > 0:
+        time.sleep(delay)
 
 
-def _request_model(prompt: str, api_key: str, model: str):
+def _request_model(prompt: str, api_key: str, model: str, deadline: float):
     payload = json.dumps({
         "model": model,
         "input": prompt,
@@ -108,15 +113,20 @@ def _request_model(prompt: str, api_key: str, model: str):
     )
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise _TransientModelProviderError(
+                f"Gemini request deadline reached before {model} could respond."
+            )
         try:
-            with urlopen(request, timeout=MODEL_REQUEST_TIMEOUT_SECONDS) as response:
+            with urlopen(request, timeout=min(MODEL_REQUEST_TIMEOUT_SECONDS, remaining)) as response:
                 return json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:1200]
             message = f"Gemini model {model} returned HTTP {exc.code}"
             if exc.code in RETRYABLE_HTTP_STATUS:
                 if attempt < MAX_ATTEMPTS:
-                    _backoff(attempt, _retry_after_seconds(exc))
+                    _backoff(attempt, _retry_after_seconds(exc), deadline - time.monotonic())
                     continue
                 raise _TransientModelProviderError(
                     f"{message} after {attempt} attempts: {detail}"
@@ -125,7 +135,7 @@ def _request_model(prompt: str, api_key: str, model: str):
             raise ModelProviderError(f"{message}{suffix}: {detail}") from exc
         except (URLError, TimeoutError) as exc:
             if attempt < MAX_ATTEMPTS:
-                _backoff(attempt)
+                _backoff(attempt, remaining=deadline - time.monotonic())
                 continue
             raise _TransientModelProviderError(
                 f"Could not reach Gemini model {model} after {attempt} attempts: {exc}"
@@ -165,9 +175,13 @@ def _generate_gemini_text(prompt: str) -> str:
     primary, fallbacks = _configured_models()
     models = [primary, *fallbacks]
     failures = []
+    deadline = time.monotonic() + MODEL_TOTAL_TIMEOUT_SECONDS
     for index, model in enumerate(models):
+        if time.monotonic() >= deadline:
+            failures.append(f"Global Gemini request deadline ({MODEL_TOTAL_TIMEOUT_SECONDS}s) reached.")
+            break
         try:
-            result = _request_model(prompt, api_key, model)
+            result = _request_model(prompt, api_key, model, deadline)
             return _extract_text(result, model)
         except _TransientModelProviderError as exc:
             failures.append(str(exc))
