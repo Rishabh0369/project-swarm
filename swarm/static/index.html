@@ -71,7 +71,7 @@ button:disabled{opacity:.55;cursor:wait}
 .pass{color:var(--green)}.not-implemented{color:var(--amber)}
 .empty{color:#a98eaf;font-size:11px}
 .timeline-item{padding:11px 0;border-bottom:1px solid rgba(194,111,190,.14);font-size:11px}
-.hidden{display:none}
+.project-download{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:9px;padding:10px 14px;background:linear-gradient(110deg,#67e9ef,#9e9aff);color:#160d25;font-weight:900;font-size:11px;letter-spacing:.5px}.project-download:hover{filter:brightness(1.1)}.hidden{display:none}
 footer{text-align:center;color:#826d8c;font-size:9px;letter-spacing:1.4px;padding:28px 8px}
 @media(max-width:900px){.shell{grid-template-columns:1fr}.sidebar{display:none}main{padding:20px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){main{padding:14px}.topbar{min-height:155px;padding:20px}.topbar:after{right:-70px;opacity:.55}.topbar:before{right:-85px;opacity:.55}.columns{grid-template-columns:1fr}.pipeline{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:26px}.panel{padding:16px}.status{font-size:9px}}
@@ -119,6 +119,7 @@ const developer=data.agents.find(agent=>agent.agent==='Developer');
 const proposal=developer&&developer.output&&Array.isArray(developer.output.files)?developer.output:null;
 const codePanel=$('codePanel'),codeFiles=$('codeFiles');codeFiles.replaceChildren();
 if(proposal){codePanel.classList.remove('hidden');$('codeSummary').textContent=proposal.files.length+' FILES · PROPOSAL ONLY';proposal.files.forEach(file=>{const card=make('article','');card.className='agent';card.append(make('h3',file.path),make('div',file.content.length.toLocaleString()+' characters','agent-role'));const preview=make('pre',file.content);card.append(preview);const button=make('button','DOWNLOAD FILE');button.addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([file.content],{type:'text/plain;charset=utf-8'}));const link=make('a','');link.href=url;link.download=file.path.split('/').pop();link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});card.append(button);codeFiles.append(card)})}else{codePanel.classList.add('hidden')}
+if(data.workspace&&data.workspace.download_url){const download=make('a','DOWNLOAD APPROVED PROJECT ZIP ↗','project-download');download.href=data.workspace.download_url;download.setAttribute('aria-label','Download Critic-approved project workspace as ZIP');const wrapper=make('div','');wrapper.style.marginTop='12px';wrapper.append(download,make('span','  '+data.workspace.file_count+' files · saved locally · not executed','hint'));codeFiles.append(wrapper);codePanel.classList.remove('hidden')}
 $('agentCount').textContent=data.agents.length;$('missionStatus').textContent=data.status.replaceAll('_',' ').toUpperCase();$('iterationCount').textContent=data.iterations.length;
 $('testCount').textContent=data.tests.filter(x=>x.status==='PASS').length+'/'+data.tests.length;
 $('agentSummary').textContent='RUN '+data.run_id.slice(0,8)+' · '+data.agents.length+' ROLES';$('runLabel').textContent='COMPLETED · '+new Date(data.created_at).toLocaleString();
