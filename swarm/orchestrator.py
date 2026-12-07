@@ -6,7 +6,8 @@ import json
 from .developer import generate_code_proposal
 from .reviewer import review_proposal
 from .model_provider import generate_text, is_configured, ModelProviderError
-from .workspace import persist_approved_proposal
+from .workspace import persist_approved_proposal, get_workspace_archive
+from .tester import test_proposal
 
 
 def _agent(name: str, role: str, output, mode: str = "simulation") -> dict:
@@ -136,6 +137,14 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
         developer_output["persistence"] = "saved_to_workspace"
         developer_output["workspace"] = workspace
 
+    tester_output = test_proposal(
+        developer_output,
+        {"archive_path": str(get_workspace_archive(run_id))} if workspace else None,
+    ) if developer_output else [
+        {"name": "Generated source checks", "status": "NOT RUN",
+         "detail": "No model-generated files were available."}
+    ]
+
     agents = [
         _agent("Architect", "Converts the brief into a structured technical plan.", architect_output, architect_mode),
         _agent("Developer", "Generates bounded source files; Critic-approved proposals are saved to a downloadable workspace, never executed.", developer_output or {
@@ -168,7 +177,13 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
         {"name": "Writing Critic-approved files to a workspace", "status": "PASS" if workspace else "BLOCKED" if developer_output else "NOT RUN"},
         {"name": "Generated-code execution and runtime tests", "status": "NOT IMPLEMENTED"},
     ]
-    agents.append(_agent("Tester", "Reports workflow checks and current capability gaps.", tests))
+    tests.extend(tester_output)
+    agents.append(_agent(
+        "Tester",
+        "Runs non-executing Python/JSON/HTML checks and verifies the approved ZIP archive.",
+        tests,
+        "static_verification" if developer_output else "simulation",
+    ))
     result = {
         "run_id": run_id, "created_at": created_at, "status": status, "mode": mode,
         "brief": clean_brief, "summary": summary, "architecture": architecture,
