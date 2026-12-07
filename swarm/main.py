@@ -1,16 +1,16 @@
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .model_provider import ModelProviderError, provider_status
 from .orchestrator import run_swarm
 
-app = FastAPI(title="Project SWARM", version="0.1.0")
+app = FastAPI(title="Project SWARM", version="0.2.0")
 
 STATIC_DIR = Path(__file__).parent / "static"
-
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
@@ -29,10 +29,21 @@ def health():
     return {
         "status": "ok",
         "app": "Project SWARM",
-        "version": "0.1.0",
+        "version": "0.2.0",
+        "model": provider_status(),
     }
+
+
+@app.get("/api/providers")
+def providers():
+    return provider_status()
 
 
 @app.post("/api/run")
 def create_run(request: ProjectRequest):
-    return run_swarm(request.brief, request.max_iterations)
+    try:
+        return run_swarm(request.brief, request.max_iterations)
+    except ModelProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=f"Model output validation failed: {exc}") from exc
