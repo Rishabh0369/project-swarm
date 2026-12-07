@@ -51,6 +51,38 @@ class RetryTests(unittest.TestCase):
 
     @patch.dict("os.environ", {
         "GEMINI_API_KEY": "test-key",
+        "GEMINI_MODEL": "gemini-primary",
+        "GEMINI_FALLBACK_MODELS": "gemini-fallback",
+    })
+    @patch("swarm.model_provider.time.sleep")
+    @patch("swarm.model_provider.urlopen")
+    def test_quota_exhaustion_skips_retries_and_same_model_transport(
+        self, urlopen_mock, sleep_mock
+    ):
+        quota_error = http_error(
+            429,
+            b'{"error":{"status":"RESOURCE_EXHAUSTED","message":"Daily request quota exceeded"}}',
+        )
+        urlopen_mock.side_effect = [
+            quota_error,
+            FakeResponse({"output_text": "Fallback model response"}),
+        ]
+
+        self.assertEqual(
+            model_provider.generate_text("plan this"),
+            "Fallback model response",
+        )
+        self.assertEqual(urlopen_mock.call_count, 2)
+        self.assertIn("gemini-primary", urlopen_mock.call_args_list[0].args[0].data.decode("utf-8"))
+        self.assertIn("gemini-fallback", urlopen_mock.call_args_list[1].args[0].data.decode("utf-8"))
+        sleep_mock.assert_not_called()
+        self.assertFalse(any(
+            ":generateContent" in call.args[0].full_url
+            for call in urlopen_mock.call_args_list
+        ))
+
+    @patch.dict("os.environ", {
+        "GEMINI_API_KEY": "test-key",
         "GEMINI_FALLBACK_MODELS": "",
     })
     @patch("swarm.model_provider.time.sleep")
