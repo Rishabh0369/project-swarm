@@ -5,7 +5,7 @@ import json
 
 from .developer import generate_code_proposal
 from .reviewer import review_proposal
-from .model_provider import generate_text, is_configured
+from .model_provider import generate_text, is_configured, ModelProviderError
 
 
 def _agent(name: str, role: str, output, mode: str = "simulation") -> dict:
@@ -75,13 +75,22 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
     live_model = is_configured()
     developer_output = None
     critic_output = None
+    provider_failure = None
 
     if live_model:
-        architect_output = _run_real_architect(clean_brief)
-        plan = architect_output["implementation_plan"]
-        architecture = architect_output["architecture"]
-        developer_output = generate_code_proposal(clean_brief, architect_output)
-        critic_output = review_proposal(developer_output)
+        try:
+            architect_output = _run_real_architect(clean_brief)
+            plan = architect_output["implementation_plan"]
+            architecture = architect_output["architecture"]
+            developer_output = generate_code_proposal(clean_brief, architect_output)
+            critic_output = review_proposal(developer_output)
+        except ModelProviderError as exc:
+            if "All configured Gemini models failed transiently" not in str(exc):
+                raise
+            provider_failure = str(exc)[:1200]
+            live_model = False
+
+    if live_model:
         architect_mode = "live_model"
         developer_mode = "live_model"
         summary = (
@@ -109,9 +118,16 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
         architect_output = {"objective": clean_brief, "assumptions": ["The first release should prioritize a working vertical slice."], "plan": plan}
         architect_mode = "simulation"
         developer_mode = "simulation"
-        summary = "SWARM completed a simulated planning workflow. Configure a model provider to activate live code proposals."
-        status = "simulation_complete"
-        mode = "deterministic_simulation"
+        summary = (
+            "Gemini is temporarily unavailable. SWARM returned an offline planning result instead of failing the mission; no AI-generated code was produced."
+            if provider_failure else
+            "SWARM completed a simulated planning workflow. Configure a model provider to activate live code proposals."
+        )
+        status = "provider_unavailable_simulation" if provider_failure else "simulation_complete"
+        mode = "offline_fallback" if provider_failure else "deterministic_simulation"
+        if provider_failure:
+            architect_output["provider_error"] = provider_failure
+            architecture["model_provider"] = "Temporarily unavailable; offline fallback used"
 
     agents = [
         _agent("Architect", "Converts the brief into a structured technical plan.", architect_output, architect_mode),
@@ -157,4 +173,6 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
     }
     if live_model:
         result["architect_details"] = architect_output
+    if provider_failure:
+        result["provider_error"] = provider_failure
     return result
