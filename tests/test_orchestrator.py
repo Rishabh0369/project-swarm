@@ -51,6 +51,15 @@ class OrchestratorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing required structured fields"):
             orchestrator.run_swarm("Build a task tracker", 1)
 
+    @patch("swarm.orchestrator.is_configured", return_value=True)
+    @patch("swarm.orchestrator.generate_text", return_value=json.dumps({
+        **VALID_ARCHITECT_RESPONSE,
+        "implementation_plan": ["not a structured step"],
+    }))
+    def test_malformed_implementation_plan_is_rejected(self, _generate, _configured):
+        with self.assertRaisesRegex(ValueError, "implementation_plan"):
+            orchestrator.run_swarm("Build a task tracker", 1)
+
 
 if __name__ == "__main__":
     unittest.main()

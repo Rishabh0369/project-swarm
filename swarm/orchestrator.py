@@ -41,6 +41,35 @@ USER BRIEF:
                 "architecture", "implementation_plan", "acceptance_criteria", "risks"}
     if not isinstance(parsed, dict) or not required.issubset(parsed):
         raise ValueError("Architect response is missing required structured fields.")
+
+    string_lists = ("target_users", "requirements", "assumptions", "acceptance_criteria")
+    for field in string_lists:
+        value = parsed[field]
+        if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
+            raise ValueError(f"Architect response field '{field}' must be an array of non-empty strings.")
+
+    if not isinstance(parsed["objective"], str) or not parsed["objective"].strip():
+        raise ValueError("Architect response field 'objective' must be a non-empty string.")
+    if not isinstance(parsed["architecture"], dict):
+        raise ValueError("Architect response field 'architecture' must be an object.")
+
+    plan = parsed["implementation_plan"]
+    if not isinstance(plan, list) or not all(
+        isinstance(item, dict)
+        and isinstance(item.get("step"), str) and item["step"].strip()
+        and isinstance(item.get("deliverable"), str) and item["deliverable"].strip()
+        for item in plan
+    ):
+        raise ValueError("Architect response field 'implementation_plan' must contain step/deliverable objects.")
+
+    risks = parsed["risks"]
+    if not isinstance(risks, list) or not all(
+        isinstance(item, dict)
+        and isinstance(item.get("risk"), str) and item["risk"].strip()
+        and isinstance(item.get("mitigation"), str) and item["mitigation"].strip()
+        for item in risks
+    ):
+        raise ValueError("Architect response field 'risks' must contain risk/mitigation objects.")
     return parsed
 
 
