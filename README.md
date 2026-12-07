@@ -45,7 +45,7 @@ An isolated execution sandbox, actual application test execution, and persistent
 - `GET /` — command centre.
 - `GET /api/health` — service and provider status; never returns credentials.
 - `GET /api/providers` — configured provider and model status.
-- `POST /api/run` — run a mission with a 10–3,000 character brief and 1–3 planning checkpoints.
+- `POST /api/run` — synchronous mission endpoint for direct API clients.\n- `POST /api/runs` — queue a mission and return a job ID immediately.\n- `GET /api/runs/{job_id}` — poll a background mission until it completes or fails. The in-memory queue is per service process and is not durable across restarts or deploys.\n- Both mission endpoints accept a 10–3,000 character brief and 1–3 actual Critic review rounds.
 - `GET /api/workspaces/{run_id}/download` — download an approved project ZIP.
 
 Example request:
