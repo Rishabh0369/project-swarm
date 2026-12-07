@@ -72,13 +72,13 @@ class RetryTests(unittest.TestCase):
     @patch("swarm.model_provider.urlopen")
     def test_stops_after_two_transient_failures(self, urlopen_mock, sleep_mock):
         urlopen_mock.side_effect = [
-            http_error(503), http_error(503)
+            http_error(503), http_error(503), http_error(503)
         ]
 
-        with self.assertRaisesRegex(model_provider.ModelProviderError, "after 2 attempts"):
+        with self.assertRaisesRegex(model_provider.ModelProviderError, "All configured Gemini models failed transiently"):
             model_provider.generate_text("plan this")
 
-        self.assertEqual(urlopen_mock.call_count, 2)
+        self.assertEqual(urlopen_mock.call_count, 3)
         self.assertEqual(sleep_mock.call_count, 1)
 
     @patch.dict("os.environ", {
@@ -92,20 +92,19 @@ class RetryTests(unittest.TestCase):
         self, urlopen_mock, sleep_mock
     ):
         urlopen_mock.side_effect = [
-            http_error(503), http_error(503),
+            http_error(503), http_error(503), http_error(503),
             FakeResponse({"output_text": "Fallback plan"}),
         ]
 
         self.assertEqual(model_provider.generate_text("plan this"), "Fallback plan")
-        self.assertEqual(urlopen_mock.call_count, 3)
-        request_models = [
+        self.assertEqual(urlopen_mock.call_count, 4)
+        interactions_models = [
             json.loads(call.args[0].data.decode("utf-8"))["model"]
             for call in urlopen_mock.call_args_list
+            if "/interactions" in call.args[0].full_url
         ]
-        self.assertEqual(
-            request_models,
-            ["gemini-primary"] * 2 + ["gemini-fallback"],
-        )
+        self.assertEqual(interactions_models, ["gemini-primary"] * 2 + ["gemini-fallback"])
+        self.assertIn("/models/gemini-primary:generateContent", urlopen_mock.call_args_list[2].args[0].full_url)
         self.assertEqual(model_provider.provider_status()["availability"], "unknown")
         self.assertEqual(model_provider.provider_status()["mode"], "configured_unverified")
         self.assertEqual(model_provider.provider_status()["fallback_models"], [
@@ -129,6 +128,22 @@ class RetryTests(unittest.TestCase):
         self.assertEqual(urlopen_mock.call_count, 1)
         sleep_mock.assert_not_called()
 
+
+
+    @patch.dict("os.environ", {
+        "GEMINI_API_KEY": "test-key",
+        "GEMINI_FALLBACK_MODELS": "",
+    })
+    @patch("swarm.model_provider.time.sleep")
+    @patch("swarm.model_provider.urlopen")
+    def test_generate_content_transport_recovers_after_interactions_503(self, urlopen_mock, _sleep):
+        urlopen_mock.side_effect = [
+            http_error(503),
+            FakeResponse({"candidates": [{"content": {"parts": [{"text": "Recovered plan"}]}}]}),
+        ]
+        self.assertEqual(model_provider.generate_text("plan this"), "Recovered plan")
+        self.assertEqual(urlopen_mock.call_count, 2)
+        self.assertIn(":generateContent", urlopen_mock.call_args_list[1].args[0].full_url)
 
     @patch.dict("os.environ", {}, clear=True)
     def test_default_fallback_chain_includes_flash_lite(self):
