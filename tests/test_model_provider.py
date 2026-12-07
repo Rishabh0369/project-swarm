@@ -1,4 +1,4 @@
-"""Offline tests for bounded Gemini provider retries."""
+"""Offline tests for Gemini retries and model fallback."""
 import io
 import json
 import unittest
@@ -33,7 +33,10 @@ def http_error(code, body=b'{"error":"temporary"}', headers=None):
 
 
 class RetryTests(unittest.TestCase):
-    @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
+    @patch.dict("os.environ", {
+        "GEMINI_API_KEY": "test-key",
+        "GEMINI_FALLBACK_MODELS": "",
+    })
     @patch("swarm.model_provider.time.sleep")
     @patch("swarm.model_provider.urlopen")
     def test_retries_503_then_succeeds(self, urlopen_mock, sleep_mock):
@@ -46,7 +49,10 @@ class RetryTests(unittest.TestCase):
         self.assertEqual(urlopen_mock.call_count, 2)
         sleep_mock.assert_called_once()
 
-    @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
+    @patch.dict("os.environ", {
+        "GEMINI_API_KEY": "test-key",
+        "GEMINI_FALLBACK_MODELS": "",
+    })
     @patch("swarm.model_provider.time.sleep")
     @patch("swarm.model_provider.urlopen")
     def test_does_not_retry_authentication_errors(self, urlopen_mock, sleep_mock):
@@ -58,17 +64,68 @@ class RetryTests(unittest.TestCase):
         self.assertEqual(urlopen_mock.call_count, 1)
         sleep_mock.assert_not_called()
 
-    @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
+    @patch.dict("os.environ", {
+        "GEMINI_API_KEY": "test-key",
+        "GEMINI_FALLBACK_MODELS": "",
+    })
     @patch("swarm.model_provider.time.sleep")
     @patch("swarm.model_provider.urlopen")
     def test_stops_after_three_transient_failures(self, urlopen_mock, sleep_mock):
-        urlopen_mock.side_effect = [http_error(503), http_error(503), http_error(503)]
+        urlopen_mock.side_effect = [
+            http_error(503), http_error(503), http_error(503)
+        ]
 
         with self.assertRaisesRegex(model_provider.ModelProviderError, "after 3 attempts"):
             model_provider.generate_text("plan this")
 
         self.assertEqual(urlopen_mock.call_count, 3)
         self.assertEqual(sleep_mock.call_count, 2)
+
+    @patch.dict("os.environ", {
+        "GEMINI_API_KEY": "test-key",
+        "GEMINI_MODEL": "gemini-primary",
+        "GEMINI_FALLBACK_MODELS": "gemini-fallback, gemini-fallback",
+    })
+    @patch("swarm.model_provider.time.sleep")
+    @patch("swarm.model_provider.urlopen")
+    def test_falls_back_after_primary_exhausts_retries(
+        self, urlopen_mock, sleep_mock
+    ):
+        urlopen_mock.side_effect = [
+            http_error(503), http_error(503), http_error(503),
+            FakeResponse({"output_text": "Fallback plan"}),
+        ]
+
+        self.assertEqual(model_provider.generate_text("plan this"), "Fallback plan")
+        self.assertEqual(urlopen_mock.call_count, 4)
+        request_models = [
+            json.loads(call.args[0].data.decode("utf-8"))["model"]
+            for call in urlopen_mock.call_args_list
+        ]
+        self.assertEqual(
+            request_models,
+            ["gemini-primary"] * 3 + ["gemini-fallback"],
+        )
+        self.assertEqual(model_provider.provider_status()["fallback_models"], [
+            "gemini-fallback"
+        ])
+
+    @patch.dict("os.environ", {
+        "GEMINI_API_KEY": "test-key",
+        "GEMINI_FALLBACK_MODELS": "gemini-fallback",
+    })
+    @patch("swarm.model_provider.time.sleep")
+    @patch("swarm.model_provider.urlopen")
+    def test_authentication_error_does_not_trigger_fallback(
+        self, urlopen_mock, sleep_mock
+    ):
+        urlopen_mock.side_effect = http_error(401)
+
+        with self.assertRaisesRegex(model_provider.ModelProviderError, "HTTP 401"):
+            model_provider.generate_text("plan this")
+
+        self.assertEqual(urlopen_mock.call_count, 1)
+        sleep_mock.assert_not_called()
 
 
 if __name__ == "__main__":

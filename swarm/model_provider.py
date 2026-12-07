@@ -1,8 +1,7 @@
 """Minimal, dependency-free Gemini Interactions API adapter.
 
-The API key is read only from the server environment and is never returned
-by health/configuration endpoints. Transient provider/network failures receive
-a small, bounded retry budget with exponential backoff.
+Credentials are read only from the server environment. Transient provider
+failures receive bounded retries, followed by configured model fallbacks.
 """
 import json
 import os
@@ -13,15 +12,33 @@ from email.utils import parsedate_to_datetime
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-
 RETRYABLE_HTTP_STATUS = {429, 500, 502, 503, 504}
 MAX_ATTEMPTS = 3
 BASE_RETRY_DELAY_SECONDS = 1.0
 MAX_RETRY_DELAY_SECONDS = 8.0
+DEFAULT_MODEL = "gemini-3.8-flash"
+DEFAULT_FALLBACK_MODELS = ("gemini-3.6-flash",)
 
 
 class ModelProviderError(RuntimeError):
     """Raised when a configured model provider cannot complete a request."""
+
+
+class _TransientModelProviderError(ModelProviderError):
+    """Internal signal that another configured model may be attempted."""
+
+
+def _configured_models():
+    primary = os.getenv("GEMINI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
+    raw_fallbacks = os.getenv(
+        "GEMINI_FALLBACK_MODELS", ",".join(DEFAULT_FALLBACK_MODELS)
+    )
+    fallbacks = []
+    for item in raw_fallbacks.split(","):
+        model = item.strip()
+        if model and model != primary and model not in fallbacks:
+            fallbacks.append(model)
+    return primary, fallbacks
 
 
 def is_configured() -> bool:
@@ -29,11 +46,14 @@ def is_configured() -> bool:
 
 
 def provider_status() -> dict:
+    primary, fallbacks = _configured_models()
+    configured = is_configured()
     return {
-        "provider": "gemini" if is_configured() else None,
-        "configured": is_configured(),
-        "model": os.getenv("GEMINI_MODEL", "gemini-3.8-flash") if is_configured() else None,
-        "mode": "live" if is_configured() else "simulation",
+        "provider": "gemini" if configured else None,
+        "configured": configured,
+        "model": primary if configured else None,
+        "fallback_models": fallbacks if configured else [],
+        "mode": "live" if configured else "simulation",
     }
 
 
@@ -64,12 +84,7 @@ def _backoff(attempt: int, retry_after=None):
     time.sleep(min(delay, MAX_RETRY_DELAY_SECONDS))
 
 
-def generate_text(prompt: str) -> str:
-    api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        raise ModelProviderError("Gemini is not configured. Set GEMINI_API_KEY in the server environment.")
-
-    model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+def _request_model(prompt: str, api_key: str, model: str):
     payload = json.dumps({
         "model": model,
         "input": prompt,
@@ -85,36 +100,41 @@ def generate_text(prompt: str) -> str:
         method="POST",
     )
 
-    result = None
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
             with urlopen(request, timeout=45) as response:
-                result = json.loads(response.read().decode("utf-8"))
-            break
+                return json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:1200]
-            if exc.code in RETRYABLE_HTTP_STATUS and attempt < MAX_ATTEMPTS:
-                _backoff(attempt, _retry_after_seconds(exc))
-                continue
+            message = f"Gemini model {model} returned HTTP {exc.code}"
+            if exc.code in RETRYABLE_HTTP_STATUS:
+                if attempt < MAX_ATTEMPTS:
+                    _backoff(attempt, _retry_after_seconds(exc))
+                    continue
+                raise _TransientModelProviderError(
+                    f"{message} after {attempt} attempts: {detail}"
+                ) from exc
             suffix = f" after {attempt} attempts" if attempt > 1 else ""
-            raise ModelProviderError(
-                f"Gemini API returned HTTP {exc.code}{suffix}: {detail}"
-            ) from exc
+            raise ModelProviderError(f"{message}{suffix}: {detail}") from exc
         except (URLError, TimeoutError) as exc:
             if attempt < MAX_ATTEMPTS:
                 _backoff(attempt)
                 continue
-            raise ModelProviderError(
-                f"Could not reach Gemini API after {attempt} attempts: {exc}"
+            raise _TransientModelProviderError(
+                f"Could not reach Gemini model {model} after {attempt} attempts: {exc}"
             ) from exc
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise ModelProviderError("Gemini returned an unreadable response.") from exc
+            raise ModelProviderError(
+                f"Gemini model {model} returned an unreadable response."
+            ) from exc
 
-    if result is None:
-        raise ModelProviderError("Gemini request ended without a response.")
 
+def _extract_text(result: dict, model: str) -> str:
     if result.get("status") == "failed":
-        raise ModelProviderError("Gemini interaction failed: " + json.dumps(result.get("errors", []))[:1000])
+        raise ModelProviderError(
+            f"Gemini interaction failed on {model}: "
+            + json.dumps(result.get("errors", []))[:1000]
+        )
 
     chunks = []
     for step in result.get("steps", []):
@@ -124,5 +144,32 @@ def generate_text(prompt: str) -> str:
                     chunks.append(part["text"])
     output = result.get("output_text") or "\n".join(chunks)
     if not output.strip():
-        raise ModelProviderError("Gemini returned no text output.")
+        raise ModelProviderError(f"Gemini model {model} returned no text output.")
     return output.strip()
+
+
+def generate_text(prompt: str) -> str:
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise ModelProviderError(
+            "Gemini is not configured. Set GEMINI_API_KEY in the server environment."
+        )
+
+    primary, fallbacks = _configured_models()
+    models = [primary, *fallbacks]
+    failures = []
+    for index, model in enumerate(models):
+        try:
+            result = _request_model(prompt, api_key, model)
+            return _extract_text(result, model)
+        except _TransientModelProviderError as exc:
+            failures.append(str(exc))
+            if index == len(models) - 1:
+                break
+            continue
+
+    tried = ", ".join(models)
+    details = " | ".join(failures)
+    raise ModelProviderError(
+        f"All configured Gemini models failed transiently ({tried}). {details}"
+    )

@@ -15,14 +15,17 @@ uvicorn swarm.main:app --host 0.0.0.0 --port 8000
 
 1. Create a Gemini API key in Google AI Studio.
 2. Set `GEMINI_API_KEY` as a server environment variable. Never put it in source code or the browser.
-3. Optionally set `GEMINI_MODEL` to choose a supported model. The default is `gemini-3.8-flash`.
-4. Restart the service and check `GET /api/providers`.
+3. Optionally set `GEMINI_MODEL` to choose the primary supported model. The default is `gemini-3.8-flash`.
+4. Optionally set `GEMINI_FALLBACK_MODELS` to a comma-separated list of fallback model IDs. The default fallback is `gemini-3.6-flash`; set it to an empty value to disable fallback.
+5. Restart the service and check `GET /api/providers`.
 
 The adapter uses Google's REST Interactions API and Python's standard library; no additional package is required. Free-tier availability, quotas, and supported models depend on Google's current account and region policies. Do not enable billing or a paid tier for this project.
 
-### Transient API failure handling
+### Transient API failure handling and fallback
 
-Gemini HTTP 429, 500, 502, 503, and 504 responses, plus network timeouts/connection failures, are retried up to three total attempts with exponential backoff and jitter. A valid `Retry-After` header is respected (bounded to eight seconds). Authentication, permission, invalid-request, and other non-transient errors fail immediately. This is a bounded resilience measure, not a guarantee that an overloaded upstream model will recover.
+Gemini HTTP 429, 500, 502, 503, and 504 responses, plus network timeouts/connection failures, are retried up to three total attempts per model with exponential backoff and jitter. A valid `Retry-After` header is respected (bounded to eight seconds). After the primary model exhausts its retry budget on a transient failure, SWARM tries each configured fallback model in order, with the same bounded retry policy. Authentication, permission, invalid-request, and other non-transient errors fail immediately and do not trigger fallback. This improves resilience but cannot guarantee recovery when Google's service or account quota is unavailable.
+
+The default fallback `gemini-3.6-flash` is listed by Google's current model/pricing documentation as a free-tier model and is shown in Interactions API model guidance. Model access and quotas remain account-dependent.
 
 Run the offline provider tests with:
 
