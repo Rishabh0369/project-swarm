@@ -18,7 +18,8 @@ BASE_RETRY_DELAY_SECONDS = 0.25
 MAX_RETRY_DELAY_SECONDS = 0.5
 MODEL_REQUEST_TIMEOUT_SECONDS = 5
 MODEL_TOTAL_TIMEOUT_SECONDS = 25
-MODEL_PER_MODEL_TIMEOUT_SECONDS = 6\nDEFAULT_MODEL = "gemini-3.5-flash-lite"
+MODEL_PER_MODEL_TIMEOUT_SECONDS = 6
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 # A distinct lightweight serving tier gives the fallback chain another route
 # when the regular Flash models are temporarily capacity-constrained.
 DEFAULT_FALLBACK_MODELS = ("gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.1-flash-lite")
@@ -182,7 +183,8 @@ def _generate_gemini_text(prompt: str) -> str:
             failures.append(f"Global Gemini request deadline ({MODEL_TOTAL_TIMEOUT_SECONDS}s) reached.")
             break
         try:
-            model_deadline = min(deadline, time.monotonic() + MODEL_PER_MODEL_TIMEOUT_SECONDS)\n            result = _request_model(prompt, api_key, model, model_deadline)
+            model_deadline = min(deadline, time.monotonic() + MODEL_PER_MODEL_TIMEOUT_SECONDS)
+            result = _request_model(prompt, api_key, model, model_deadline)
             return _extract_text(result, model)
         except _TransientModelProviderError as exc:
             failures.append(str(exc))
