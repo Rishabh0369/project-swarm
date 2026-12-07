@@ -4,6 +4,7 @@ from uuid import uuid4
 import json
 
 from .developer import generate_code_proposal
+from .reviewer import review_proposal
 from .model_provider import generate_text, is_configured
 
 
@@ -73,12 +74,14 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
     created_at = datetime.now(timezone.utc).isoformat()
     live_model = is_configured()
     developer_output = None
+    critic_output = None
 
     if live_model:
         architect_output = _run_real_architect(clean_brief)
         plan = architect_output["implementation_plan"]
         architecture = architect_output["architecture"]
         developer_output = generate_code_proposal(clean_brief, architect_output)
+        critic_output = review_proposal(developer_output)
         architect_mode = "live_model"
         developer_mode = "live_model"
         summary = "Architect produced a technical specification and Developer produced a bounded code proposal. Files have not been written or executed."
@@ -113,11 +116,11 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
             "implementation_order": ["Establish the application skeleton.", "Implement the highest-value user workflow.", "Add automated tests and error handling.", "Document setup and operational constraints."],
             "execution": "not_implemented",
         }, developer_mode),
-        _agent("Critic", "Challenges scope, assumptions, and delivery risks.", [
+        _agent("Critic", "Performs static syntax and safety checks without executing generated code.", critic_output or [
             {"risk": "The brief may omit measurable acceptance criteria.", "response": "Define observable outcomes before implementation."},
             {"risk": "A simulated workflow can be mistaken for real autonomous development.", "response": "Expose each agent's execution mode."},
             {"risk": "Generated code is unsafe without isolation and validation.", "response": "Do not execute generated code until a sandbox exists."},
-        ]),
+        ], "static_review" if critic_output else "simulation"),
     ]
     iterations = []
     for number in range(1, max_iterations + 1):
@@ -134,6 +137,7 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
         {"name": "Live model-backed Architect", "status": "PASS" if live_model else "NOT CONFIGURED"},
         {"name": "Model-backed Developer code proposal", "status": "PASS" if developer_output else "NOT CONFIGURED"},
         {"name": "Proposal path and size validation", "status": "PASS" if developer_output else "NOT RUN"},
+        {"name": "Critic static syntax and safety review", "status": "PASS" if critic_output and critic_output["approved"] else "REVIEW REQUIRED" if critic_output else "NOT RUN"},
         {"name": "Writing generated files to a workspace", "status": "NOT IMPLEMENTED"},
         {"name": "Generated-code execution and runtime tests", "status": "NOT IMPLEMENTED"},
     ]
@@ -143,8 +147,7 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
         "brief": clean_brief, "summary": summary, "architecture": architecture,
         "plan": plan, "agents": agents, "iterations": iterations, "tests": tests,
         "next_steps": [
-            "Persist validated Developer proposals in isolated project workspaces.",
-            "Add a Critic review gate for every proposed file.",
+            "Persist Critic-approved Developer proposals in isolated project workspaces.",
             "Add isolated code execution and automated test reporting.",
         ],
     }
