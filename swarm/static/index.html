@@ -159,5 +159,6 @@ render(result);$('message').textContent='Mission finished · '+new Date().toLoca
 }
 $('runButton').addEventListener('click',runMission);$('brief').addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter')runMission()});
 try{const saved=localStorage.getItem('swarm:lastRun');if(saved){const previous=JSON.parse(saved);render(previous);$('brief').value=previous.brief||'';$('message').textContent='Restored the latest mission from this browser.'}}catch(error){}
-const pendingJob=localStorage.getItem('swarm:activeJobId');if(pendingJob){$('message').textContent='Resuming mission '+pendingJob.slice(0,8)+'…';waitForJob(pendingJob).then(result=>{render(result);$('message').textContent='Recovered completed mission.'}).catch(error=>showError(error.message))}\ncheckHealth();setInterval(checkHealth,30000);
+const pendingJob=localStorage.getItem('swarm:activeJobId');if(pendingJob){$('message').textContent='Resuming mission '+pendingJob.slice(0,8)+'…';waitForJob(pendingJob).then(result=>{render(result);$('message').textContent='Recovered completed mission.'}).catch(error=>showError(error.message))}
+checkHealth();setInterval(checkHealth,30000);
 </script></body></html>
