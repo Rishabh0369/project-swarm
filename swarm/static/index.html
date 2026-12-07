@@ -77,6 +77,6 @@ render(data);$('message').textContent='Mission finished · '+new Date().toLocale
 }catch(error){$('missionStatus').textContent='FAILED';$('message').textContent='Mission could not be completed.';showError(error.message);setStage(0)}finally{button.disabled=false;button.textContent='RUN MISSION ↗'}
 }
 $('runButton').addEventListener('click',runMission);$('brief').addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter')runMission()});
-try{const saved=localStorage.getItem('swarm:lastRun');if(saved){const previous=JSON.parse(saved);render(previous);$('brief').value=previous.brief||'';$('message').textContent='Restored the latest mission from this browser.'}}catch(error){localStorage.removeItem('swarm:lastRun')}
+try{const saved=localStorage.getItem('swarm:lastRun');if(saved){const previous=JSON.parse(saved);render(previous);$('brief').value=previous.brief||'';$('message').textContent='Restored the latest mission from this browser.'}}catch(error){}
 checkHealth();setInterval(checkHealth,30000);
 </script></body></html>
