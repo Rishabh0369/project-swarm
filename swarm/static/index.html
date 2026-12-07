@@ -82,26 +82,26 @@ footer{text-align:center;color:#826d8c;font-size:9px;letter-spacing:1.4px;paddin
 <aside class="sidebar"><div class="brand">SW<span>A</span>RM</div><div class="tag">MULTI-AGENT DEVELOPMENT LAB</div>
 <div class="nav-label">WORKSPACE</div><div class="nav-item active">◈ &nbsp; Command Centre</div><div class="nav-item">▤ &nbsp; Mission Workspace</div><div class="nav-item">◉ &nbsp; Agent Network</div>
 <div class="nav-label">OBSERVABILITY</div><div class="nav-item">◎ &nbsp; Review &amp; Critique</div><div class="nav-item">◷ &nbsp; Iteration Log</div><div class="nav-item">✓ &nbsp; Test Reports</div>
-<div class="side-bottom">VERSION 0.2 · PROTOTYPE<br>MODE: DETERMINISTIC SIMULATION<br>API: <span id="sideHealth">CHECKING</span></div></aside>
+<div class="side-bottom">VERSION 0.2 · PROTOTYPE<br>MODE: LIVE REPAIR / PLANNING ONLY<br>API: <span id="sideHealth">CHECKING</span></div></aside>
 <main>
-<header class="topbar"><div><h1>Command Centre</h1><div class="subtitle">Plan, generate, critique and verify software proposals. Generated code is never executed here.</div></div><div class="status"><span class="dot" id="healthDot"></span><span id="connection" aria-live="polite">CONNECTING TO API</span></div></header>
+<header class="topbar"><div><h1>Command Centre</h1><div class="subtitle">Generate a project proposal, run independent review, repair findings, and download approved source. Runtime execution is not enabled.</div></div><div class="status"><span class="dot" id="healthDot"></span><span id="connection" aria-live="polite">CONNECTING TO API</span></div></header>
 <section class="metrics">
 <div class="metric"><div class="eyebrow">AGENTS IN WORKFLOW</div><div class="metric-value" id="agentCount">—</div><div class="metric-note">Architect · Developer · Critic · Optimizer · Tester</div></div>
-<div class="metric"><div class="eyebrow">MISSION STATUS</div><div class="metric-value" id="missionStatus">IDLE</div><div class="metric-note">Latest execution state</div></div>
-<div class="metric"><div class="eyebrow">IMPROVEMENT ROUNDS</div><div class="metric-value" id="iterationCount">—</div><div class="metric-note">Requested review cycles</div></div>
+<div class="metric"><div class="eyebrow">MISSION STATUS</div><div class="metric-value" id="missionStatus">IDLE</div><div class="metric-note">Latest mission result</div></div>
+<div class="metric"><div class="eyebrow">REAL REVIEW ROUNDS</div><div class="metric-value" id="iterationCount">—</div><div class="metric-note">Actual Critic reviews and repair attempts</div></div>
 <div class="metric"><div class="eyebrow">WORKFLOW CHECKS</div><div class="metric-value" id="testCount">—</div><div class="metric-note">Non-executing source and ZIP checks</div></div>
 </section>
 <section class="panel"><div class="panel-head"><h2>New development mission</h2><small>MISSION INPUT</small></div>
 <textarea id="brief" minlength="10" maxlength="3000" placeholder="Describe the software to build. Include its purpose, users, core features, and constraints." aria-label="Mission brief"></textarea>
-<div class="hint">10–3,000 characters. Be specific about the outcome you want SWARM to plan.</div>
+<div class="hint">10–3,000 characters. Describe the working software you want SWARM to build.</div>
 <div class="controls"><select id="rounds" aria-label="Improvement rounds"><option value="1">1 review round</option><option value="2" selected>2 review rounds</option><option value="3">3 review rounds</option></select><button id="runButton">RUN MISSION ↗</button><span class="muted" id="message" aria-live="polite">Ready for mission parameters.</span></div><div id="error" class="error" role="alert"></div></section>
-<section class="panel"><div class="panel-head"><h2>Workflow pipeline</h2><small id="runLabel">AWAITING FIRST RUN</small></div><div class="pipeline" id="pipeline">
+<section class="panel"><div class="panel-head"><h2>Workflow pipeline</h2><small id="runLabel">AWAITING FIRST MISSION</small></div><div class="pipeline" id="pipeline">
 <div class="stage"><b>⌘</b>PLANNING</div><div class="stage"><b>⚒</b>DEVELOPMENT</div><div class="stage"><b>◎</b>CRITIQUE</div><div class="stage"><b>↗</b>OPTIMIZATION</div><div class="stage"><b>✓</b>TESTING</div></div></section>
 <section class="panel"><div class="panel-head"><h2>Agent reports</h2><small id="agentSummary">NO MISSION YET</small></div><div class="agents" id="agents"><p class="empty">Agent reports will appear after a mission is submitted.</p></div></section>
 <section class="panel hidden" id="codePanel"><div class="panel-head"><h2>Generated code proposal</h2><small id="codeSummary">NO FILES YET</small></div><div id="codeFiles" class="agents"></div><div class="hint">Files are model-generated proposals. Download and review them before running; SWARM has not executed this code.</div></section>
 <div class="columns"><section class="panel"><div class="panel-head"><h2>Development blueprint</h2></div><ol class="list" id="plan"><li>Waiting for a mission.</li></ol></section>
 <section class="panel"><div class="panel-head"><h2>Workflow checks</h2></div><div id="tests"><p class="empty">No checks reported yet.</p></div></section></div>
-<div class="columns"><section class="panel"><div class="panel-head"><h2>Iteration history</h2></div><div id="timeline" class="empty">No review rounds recorded.</div></section>
+<div class="columns"><section class="panel"><div class="panel-head"><h2>Iteration history</h2></div><div id="timeline" class="empty">No real review rounds recorded.</div></section>
 <section class="panel"><div class="panel-head"><h2>Next engineering milestones</h2></div><ul class="list" id="milestones"><li>Awaiting mission.</li></ul></section></div>
 <section class="panel hidden" id="detailsPanel"><div class="panel-head"><h2>Mission metadata</h2></div><pre id="details"></pre></section>
 <footer>PROJECT SWARM · MODEL-BACKED ARCHITECT + DEVELOPER · NON-EXECUTING VERIFICATION · NO RUNTIME EXECUTION</footer>
@@ -112,7 +112,7 @@ const make=(tag,text,cls)=>{const el=document.createElement(tag);el.textContent=
 const stages=[...document.querySelectorAll('.stage')];
 function setStage(active,completed=false){stages.forEach((el,i)=>{el.classList.toggle('done',completed||i<active);el.classList.toggle('active',!completed&&i===active)})}
 function showError(message){$('error').textContent=message}
-async function checkHealth(){try{const response=await fetch('/api/health',{headers:{Accept:'application/json'}});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();$('connection').textContent='API ONLINE';$('sideHealth').textContent='ONLINE';$('healthDot').style.background='var(--green)';$('healthDot').title=data.version||'Healthy'}catch(error){$('connection').textContent='API UNAVAILABLE';$('sideHealth').textContent='OFFLINE';$('healthDot').style.background='var(--red)'}}
+async function checkHealth(){try{const response=await fetch('/api/health',{headers:{Accept:'application/json'}});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();const model=data.model||{};const modelLabel=model.configured?'MODEL CONFIGURED · AVAILABILITY UNKNOWN':'NO MODEL KEY';$('connection').textContent='API ONLINE · '+modelLabel;$('sideHealth').textContent='ONLINE';$('healthDot').style.background='var(--green)';$('healthDot').title=(data.version||'Healthy')+' · '+modelLabel}catch(error){$('connection').textContent='API UNAVAILABLE';$('sideHealth').textContent='OFFLINE';$('healthDot').style.background='var(--red)'}}
 function render(data){
 try{const snapshot=JSON.stringify(data);if(snapshot.length<1500000)localStorage.setItem('swarm:lastRun',snapshot)}catch(error){$('message').textContent='Mission completed; browser storage is unavailable or full.'}
 const developer=data.agents.find(agent=>agent.agent==='Developer');
@@ -126,7 +126,7 @@ $('agentSummary').textContent='RUN '+data.run_id.slice(0,8)+' · '+data.agents.l
 const agentRoot=$('agents');agentRoot.replaceChildren();data.agents.forEach(agent=>{const card=make('article','');card.className='agent';card.append(make('h3',agent.agent),make('div',agent.role,'agent-role'),make('span',agent.mode.toUpperCase(),'badge'),make('pre',JSON.stringify(agent.output,null,2)));agentRoot.append(card)});
 const plan=$('plan');plan.replaceChildren();data.plan.forEach(item=>{const text=typeof item==='string'?item:[item.step,item.deliverable].filter(Boolean).join(' — ')||JSON.stringify(item);plan.append(make('li',text))});
 const tests=$('tests');tests.replaceChildren();data.tests.forEach(item=>{const row=make('div','');row.className='test';row.append(make('span',item.name),make('strong',item.status,item.status==='PASS'?'pass':'not-implemented'));tests.append(row)});
-const history=$('timeline');history.replaceChildren();data.iterations.forEach(item=>{const entry=make('div','');entry.className='timeline-item';entry.append(make('strong','Review round '+item.iteration),make('div',item.changes.join(' · '),'muted'));history.append(entry)});
+const history=$('timeline');history.replaceChildren();data.iterations.forEach(item=>{const entry=make('div','');entry.className='timeline-item';entry.append(make('strong','Critic review '+item.iteration),make('div',item.changes.join(' · '),'muted'));history.append(entry)});
 const milestones=$('milestones');milestones.replaceChildren();data.next_steps.forEach(item=>milestones.append(make('li',item)));
 $('details').textContent=JSON.stringify({run_id:data.run_id,status:data.status,created_at:data.created_at,brief:data.brief,architecture:data.architecture},null,2);$('detailsPanel').classList.remove('hidden');setStage(5,true);
 }
