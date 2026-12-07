@@ -95,9 +95,9 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
         architect_mode = "live_model"
         developer_mode = "live_model"
         summary = (
-            "Architect produced a technical specification, Developer proposed source files, and Critic approved the static review. Files have not been written or executed."
+            "Architect produced a technical specification, Developer proposed source files, Critic approved them, and SWARM saved them to a downloadable workspace. Code has not been executed."
             if critic_output["approved"] else
-            "Developer proposed source files, but Critic found issues that require review. Files have not been written or executed."
+            "Developer proposed source files, but Critic found issues that require review. No workspace was created."
         )
         status = "code_proposal_ready" if critic_output["approved"] else "code_proposal_needs_review"
         mode = "live_architect_and_developer"
@@ -138,7 +138,7 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
 
     agents = [
         _agent("Architect", "Converts the brief into a structured technical plan.", architect_output, architect_mode),
-        _agent("Developer", "Generates bounded, reviewable source-file proposals; does not write or execute them.", developer_output or {
+        _agent("Developer", "Generates bounded source files; Critic-approved proposals are saved to a downloadable workspace, never executed.", developer_output or {
             "architecture": architecture,
             "implementation_order": ["Establish the application skeleton.", "Implement the highest-value user workflow.", "Add automated tests and error handling.", "Document setup and operational constraints."],
             "execution": "not_implemented",
