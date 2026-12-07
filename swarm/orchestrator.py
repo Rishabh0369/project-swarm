@@ -84,8 +84,12 @@ def run_swarm(brief: str, max_iterations: int = 2) -> dict:
         critic_output = review_proposal(developer_output)
         architect_mode = "live_model"
         developer_mode = "live_model"
-        summary = "Architect produced a technical specification and Developer produced a bounded code proposal. Files have not been written or executed."
-        status = "code_proposal_ready"
+        summary = (
+            "Architect produced a technical specification, Developer proposed source files, and Critic approved the static review. Files have not been written or executed."
+            if critic_output["approved"] else
+            "Developer proposed source files, but Critic found issues that require review. Files have not been written or executed."
+        )
+        status = "code_proposal_ready" if critic_output["approved"] else "code_proposal_needs_review"
         mode = "live_architect_and_developer"
     else:
         plan = [
