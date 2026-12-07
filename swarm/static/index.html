@@ -37,12 +37,13 @@ textarea{display:block;width:100%;min-height:125px;background:#080f1c;color:var(
 <section class="panel"><div class="panel-head"><h2>Workflow pipeline</h2><small id="runLabel">AWAITING FIRST RUN</small></div><div class="pipeline" id="pipeline">
 <div class="stage"><b>⌘</b>PLANNING</div><div class="stage"><b>⚒</b>DEVELOPMENT</div><div class="stage"><b>◎</b>CRITIQUE</div><div class="stage"><b>↗</b>OPTIMIZATION</div><div class="stage"><b>✓</b>TESTING</div></div></section>
 <section class="panel"><div class="panel-head"><h2>Agent reports</h2><small id="agentSummary">NO MISSION YET</small></div><div class="agents" id="agents"><p class="empty">Agent reports will appear after a mission is submitted.</p></div></section>
+<section class="panel hidden" id="codePanel"><div class="panel-head"><h2>Generated code proposal</h2><small id="codeSummary">NO FILES YET</small></div><div id="codeFiles" class="agents"></div><div class="hint">Files are model-generated proposals. Download and review them before running; SWARM has not executed this code.</div></section>
 <div class="columns"><section class="panel"><div class="panel-head"><h2>Development blueprint</h2></div><ol class="list" id="plan"><li>Waiting for a mission.</li></ol></section>
 <section class="panel"><div class="panel-head"><h2>Workflow checks</h2></div><div id="tests"><p class="empty">No checks reported yet.</p></div></section></div>
 <div class="columns"><section class="panel"><div class="panel-head"><h2>Iteration history</h2></div><div id="timeline" class="empty">No review rounds recorded.</div></section>
 <section class="panel"><div class="panel-head"><h2>Next engineering milestones</h2></div><ul class="list" id="milestones"><li>Awaiting mission.</li></ul></section></div>
 <section class="panel hidden" id="detailsPanel"><div class="panel-head"><h2>Mission metadata</h2></div><pre id="details"></pre></section>
-<footer>PROJECT SWARM · PROTOTYPE 0.2 · SIMULATED AGENTS · NO PAID MODEL API REQUIRED</footer>
+<footer>PROJECT SWARM · MODEL-BACKED ARCHITECT + DEVELOPER · CODE PROPOSALS REQUIRE REVIEW</footer>
 </main></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -52,6 +53,10 @@ function setStage(active,completed=false){stages.forEach((el,i)=>{el.classList.t
 function showError(message){$('error').textContent=message}
 async function checkHealth(){try{const response=await fetch('/api/health',{headers:{Accept:'application/json'}});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();$('connection').textContent='API ONLINE';$('sideHealth').textContent='ONLINE';$('healthDot').style.background='var(--green)';$('healthDot').title=data.version||'Healthy'}catch(error){$('connection').textContent='API UNAVAILABLE';$('sideHealth').textContent='OFFLINE';$('healthDot').style.background='var(--red)'}}
 function render(data){
+const developer=data.agents.find(agent=>agent.agent==='Developer');
+const proposal=developer&&developer.output&&Array.isArray(developer.output.files)?developer.output:null;
+const codePanel=$('codePanel'),codeFiles=$('codeFiles');codeFiles.replaceChildren();
+if(proposal){codePanel.classList.remove('hidden');$('codeSummary').textContent=proposal.files.length+' FILES · PROPOSAL ONLY';proposal.files.forEach(file=>{const card=make('article','');card.className='agent';card.append(make('h3',file.path),make('div',file.content.length.toLocaleString()+' characters','agent-role'));const preview=make('pre',file.content);card.append(preview);const button=make('button','DOWNLOAD FILE');button.addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([file.content],{type:'text/plain;charset=utf-8'}));const link=make('a','');link.href=url;link.download=file.path.split('/').pop();link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});card.append(button);codeFiles.append(card)})}else{codePanel.classList.add('hidden')}
 $('agentCount').textContent=data.agents.length;$('missionStatus').textContent=data.status.replaceAll('_',' ').toUpperCase();$('iterationCount').textContent=data.iterations.length;
 $('testCount').textContent=data.tests.filter(x=>x.status==='PASS').length+'/'+data.tests.length;
 $('agentSummary').textContent='RUN '+data.run_id.slice(0,8)+' · '+data.agents.length+' ROLES';$('runLabel').textContent='COMPLETED · '+new Date(data.created_at).toLocaleString();
@@ -67,7 +72,7 @@ const brief=$('brief').value.trim();showError('');if(brief.length<10){showError(
 const button=$('runButton');button.disabled=true;button.textContent='RUNNING…';$('message').textContent='Sending mission to the orchestrator…';$('missionStatus').textContent='RUNNING';setStage(0);
 try{const response=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({brief,max_iterations:Number($('rounds').value)})});
 const data=await response.json().catch(()=>({detail:'The server returned an unreadable response.'}));if(!response.ok){const detail=Array.isArray(data.detail)?data.detail.map(x=>x.msg).join('; '):data.detail;throw Error(detail||'Request failed with HTTP '+response.status)}
-render(data);$('message').textContent='Simulation finished · '+new Date().toLocaleTimeString();
+render(data);$('message').textContent='Mission finished · '+new Date().toLocaleTimeString();
 }catch(error){$('missionStatus').textContent='FAILED';$('message').textContent='Mission could not be completed.';showError(error.message);setStage(0)}finally{button.disabled=false;button.textContent='RUN MISSION ↗'}
 }
 $('runButton').addEventListener('click',runMission);$('brief').addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter')runMission()});checkHealth();setInterval(checkHealth,30000);
