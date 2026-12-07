@@ -103,7 +103,7 @@ footer{text-align:center;color:#826d8c;font-size:9px;letter-spacing:1.4px;paddin
 <section class="panel"><div class="panel-head"><h2>Workflow checks</h2></div><div id="tests"><p class="empty">No checks reported yet.</p></div></section></div>
 <div class="columns"><section class="panel"><div class="panel-head"><h2>Iteration history</h2></div><div id="timeline" class="empty">No real review rounds recorded.</div></section>
 <section class="panel"><div class="panel-head"><h2>Next engineering milestones</h2></div><ul class="list" id="milestones"><li>Awaiting mission.</li></ul></section></div>
-<section class="panel hidden" id="detailsPanel"><div class="panel-head"><h2>Mission metadata</h2></div><pre id="details"></pre></section>
+<section class="panel"><div class="panel-head"><h2>Saved mission archive</h2><small id="archiveCount">BROWSER-LOCAL</small></div><p class="hint">Completed missions are saved on this device, not on the server. Export an archive JSON file to keep a portable backup.</p><div class="controls"><button id="exportArchive" type="button">EXPORT ALL MISSIONS ↓</button><button id="exportCurrent" type="button">EXPORT CURRENT MISSION ↓</button></div><div id="savedMissions" class="timeline-item empty">No saved missions yet.</div></section><section class="panel hidden" id="detailsPanel"><div class="panel-head"><h2>Mission metadata</h2></div><pre id="details"></pre></section>
 <footer>PROJECT SWARM · MODEL-BACKED ARCHITECT + DEVELOPER · NON-EXECUTING VERIFICATION · NO RUNTIME EXECUTION</footer>
 </main></div>
 <script>
@@ -112,9 +112,17 @@ const make=(tag,text,cls)=>{const el=document.createElement(tag);el.textContent=
 const stages=[...document.querySelectorAll('.stage')];
 function setStage(active,completed=false){stages.forEach((el,i)=>{el.classList.toggle('done',completed||i<active);el.classList.toggle('active',!completed&&i===active)})}
 function showError(message){$('error').textContent=message}
+const ARCHIVE_KEY='swarm:missionArchive';
+function readArchive(){try{const value=JSON.parse(localStorage.getItem(ARCHIVE_KEY)||'[]');return Array.isArray(value)?value:[]}catch(error){return []}}
+function saveMission(data){try{const archive=readArchive().filter(item=>item.run_id!==data.run_id);archive.unshift(data);let bounded=archive.slice(0,20);while(bounded.length&&JSON.stringify(bounded).length>3500000)bounded.pop();localStorage.setItem(ARCHIVE_KEY,JSON.stringify(bounded));localStorage.setItem('swarm:lastRun',JSON.stringify(data));renderArchive()}catch(error){$('message').textContent='Mission completed, but this browser could not save its local archive. Export the result if available.'}}
+function downloadJson(filename,value){const blob=new Blob([JSON.stringify(value,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const link=make('a','');link.href=url;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+function renderArchive(){const archive=readArchive();const root=$('savedMissions');if(!root)return;$('archiveCount').textContent=archive.length+' SAVED · THIS DEVICE';root.replaceChildren();if(!archive.length){root.append(make('p','No saved missions yet.','empty'));return}archive.forEach(item=>{const row=make('div','');row.className='timeline-item';const open=make('button',(item.status||'mission').replaceAll('_',' ').toUpperCase()+' · '+(item.brief||'').slice(0,90));open.type='button';open.addEventListener('click',()=>{render(item);$('brief').value=item.brief||'';$('message').textContent='Restored saved mission '+item.run_id.slice(0,8)});const meta=make('div',new Date(item.created_at||Date.now()).toLocaleString()+' · '+item.run_id.slice(0,8),'muted');row.append(open,meta);root.append(row)})}
+$('exportArchive')?.addEventListener('click',()=>downloadJson('swarm-mission-archive.json',readArchive()));
+$('exportCurrent')?.addEventListener('click',()=>{const current=JSON.parse(localStorage.getItem('swarm:lastRun')||'null');if(current)downloadJson('swarm-mission-'+current.run_id.slice(0,8)+'.json',current)});
+
 async function checkHealth(){try{const response=await fetch('/api/health',{headers:{Accept:'application/json'}});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();const model=data.model||{};const modelLabel=model.configured?'MODEL CONFIGURED · AVAILABILITY UNKNOWN':'NO MODEL KEY';$('connection').textContent='API ONLINE · '+modelLabel;$('sideHealth').textContent='ONLINE';$('healthDot').style.background='var(--green)';$('healthDot').title=(data.version||'Healthy')+' · '+modelLabel}catch(error){$('connection').textContent='API UNAVAILABLE';$('sideHealth').textContent='OFFLINE';$('healthDot').style.background='var(--red)'}}
 function render(data){
-try{const snapshot=JSON.stringify(data);if(snapshot.length<1500000)localStorage.setItem('swarm:lastRun',snapshot)}catch(error){$('message').textContent='Mission completed; browser storage is unavailable or full.'}
+saveMission(data);
 const developer=data.agents.find(agent=>agent.agent==='Developer');
 const proposal=developer&&developer.output&&Array.isArray(developer.output.files)?developer.output:null;
 const codePanel=$('codePanel'),codeFiles=$('codeFiles');codeFiles.replaceChildren();const previewPanel=$('previewPanel'),previewFrame=$('previewFrame');previewPanel.classList.add('hidden');previewFrame.srcdoc='';
@@ -159,6 +167,7 @@ render(result);$('message').textContent='Mission finished · '+new Date().toLoca
 }
 $('runButton').addEventListener('click',runMission);$('brief').addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter')runMission()});
 try{const saved=localStorage.getItem('swarm:lastRun');if(saved){const previous=JSON.parse(saved);render(previous);$('brief').value=previous.brief||'';$('message').textContent='Restored the latest mission from this browser.'}}catch(error){}
+renderArchive();
 const pendingJob=localStorage.getItem('swarm:activeJobId');if(pendingJob){$('message').textContent='Resuming mission '+pendingJob.slice(0,8)+'…';waitForJob(pendingJob).then(result=>{render(result);$('message').textContent='Recovered completed mission.'}).catch(error=>showError(error.message))}
 checkHealth();setInterval(checkHealth,30000);
 </script></body></html>
