@@ -14,10 +14,13 @@ from urllib.request import Request, urlopen
 
 RETRYABLE_HTTP_STATUS = {429, 500, 502, 503, 504}
 MAX_ATTEMPTS = 2
-BASE_RETRY_DELAY_SECONDS = 0.5
-MAX_RETRY_DELAY_SECONDS = 1.5
+BASE_RETRY_DELAY_SECONDS = 1.0
+MAX_RETRY_DELAY_SECONDS = 3.0
+MODEL_REQUEST_TIMEOUT_SECONDS = 20
 DEFAULT_MODEL = "gemini-3.8-flash"
-DEFAULT_FALLBACK_MODELS = ("gemini-3.6-flash",)
+# A distinct lightweight serving tier gives the fallback chain another route
+# when the regular Flash models are temporarily capacity-constrained.
+DEFAULT_FALLBACK_MODELS = ("gemini-3.6-flash", "gemini-3.5-flash-lite")
 
 
 class ModelProviderError(RuntimeError):
@@ -106,7 +109,7 @@ def _request_model(prompt: str, api_key: str, model: str):
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
-            with urlopen(request, timeout=12) as response:
+            with urlopen(request, timeout=MODEL_REQUEST_TIMEOUT_SECONDS) as response:
                 return json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:1200]
