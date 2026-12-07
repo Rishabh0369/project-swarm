@@ -131,8 +131,8 @@ class RetryTests(unittest.TestCase):
     @patch.dict("os.environ", {}, clear=True)
     def test_default_fallback_chain_includes_flash_lite(self):
         primary, fallbacks = model_provider._configured_models()
-        self.assertEqual(primary, "gemini-3.8-flash")
-        self.assertEqual(fallbacks, ["gemini-3.6-flash", "gemini-3.5-flash-lite"])
+        self.assertEqual(primary, "gemini-3.5-flash-lite")
+        self.assertEqual(fallbacks, ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.1-flash-lite"])
 
     @patch.dict("os.environ", {
         "MODEL_PROVIDER": "openai",
