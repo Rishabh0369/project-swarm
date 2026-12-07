@@ -54,6 +54,18 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual(developer["output"]["execution"], "not_executed")
 
     @patch("swarm.orchestrator.is_configured", return_value=True)
+    @patch("swarm.orchestrator.generate_text", side_effect=orchestrator.ModelProviderError(
+        "All configured Gemini models failed transiently (gemini-3.5-flash-lite, gemini-3.6-flash). HTTP 503"
+    ))
+    def test_transient_provider_outage_returns_offline_mission(self, _generate, _configured):
+        result = orchestrator.run_swarm("Build a task tracker", 1)
+        self.assertEqual(result["status"], "provider_unavailable_simulation")
+        self.assertEqual(result["mode"], "offline_fallback")
+        self.assertIn("provider_error", result)
+        self.assertIn("no AI-generated code", result["summary"])
+        self.assertEqual(len(result["agents"]), 5)
+
+    @patch("swarm.orchestrator.is_configured", return_value=True)
     @patch("swarm.orchestrator.generate_text", return_value='{"objective":"missing fields"}')
     def test_invalid_architect_contract_fails_clearly(self, _generate, _configured):
         with self.assertRaisesRegex(ValueError, "missing required structured fields"):
