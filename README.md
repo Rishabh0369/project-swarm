@@ -70,3 +70,14 @@ Gemini remains the default provider. To opt into OpenAI, set `MODEL_PROVIDER=ope
 OpenAI API usage is billed separately from ChatGPT subscriptions. Do not select OpenAI until you have checked your API billing/credits and explicitly decided to use it. Keys must remain in server-side environment variables and must never be committed or exposed in the browser. The adapter uses the official Responses API and Python's standard library. Its retry policy is limited to two attempts with short backoff and a bounded request timeout.
 
 Official API reference: https://developers.openai.com/api/reference/resources/responses/methods/create
+
+## Automated tests
+
+Run the offline test suite locally with:
+
+```bash
+pip install -r requirements-dev.txt
+python -m unittest discover -s tests -v
+```
+
+GitHub Actions runs the same suite on pushes and pull requests targeting `main`. Tests mock model-provider calls; they do not consume Gemini or OpenAI API credits.
