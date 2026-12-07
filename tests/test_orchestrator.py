@@ -37,12 +37,13 @@ class OrchestratorTests(unittest.TestCase):
         self.assertTrue(all(agent["mode"] == "simulation" for agent in result["agents"][1:]))
 
     @patch("swarm.orchestrator.is_configured", return_value=True)
-    @patch("swarm.orchestrator.generate_text", side_effect=[json.dumps(VALID_ARCHITECT_RESPONSE), json.dumps({
+    @patch("swarm.orchestrator.generate_text", return_value=json.dumps(VALID_ARCHITECT_RESPONSE))
+    @patch("swarm.developer.generate_text", return_value=json.dumps({
         "summary": "Initial task tracker implementation",
         "files": [{"path": "app.py", "content": "from fastapi import FastAPI\\napp = FastAPI()\\n"}],
         "verification_plan": ["Run API tests"],
-    })])
-    def test_live_architect_and_developer_use_structured_model_responses(self, _generate, _configured):
+    }))
+    def test_live_architect_and_developer_use_structured_model_responses(self, _developer, _generate, _configured):
         result = orchestrator.run_swarm("Build a task tracker", 2)
         self.assertEqual(result["status"], "code_proposal_ready")
         self.assertEqual(result["architect_details"]["objective"], "Build a task tracker")
