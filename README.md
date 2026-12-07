@@ -38,7 +38,7 @@ Generated code is never imported or executed by the web service. The current Tes
 
 The workspace currently uses the service filesystem under `/tmp/swarm-workspaces` by default. On free Render instances this storage is ephemeral and may be lost after restart or redeploy. Do not treat it as durable project storage.
 
-An isolated execution sandbox, actual application test execution, and persistent mission history are not implemented yet. The repair loop is model-backed and only runs when the provider responds; it does not execute generated code. These are explicit engineering gaps, not completed features.
+An isolated execution sandbox and actual application runtime tests are not implemented yet. The dashboard now keeps up to 20 completed mission results in browser-local storage on the device used to access it, and provides JSON export for one mission or the full archive. This archive survives server restarts and redeploys, but it is not synchronized across devices and can be cleared with browser data; export the JSON archive for an independent backup. Server-side job state and generated ZIP workspaces remain ephemeral on the free Render service. The repair loop is model-backed and only runs when the provider responds; it does not execute generated code. These are explicit engineering boundaries, not completed features.
 
 ## API
 
@@ -50,6 +50,8 @@ An isolated execution sandbox, actual application test execution, and persistent
 - `GET /api/runs/{job_id}` — poll a background mission until it completes or fails. The in-memory queue is per service process and is not durable across restarts or deploys.
 - Both mission endpoints accept a 10–3,000 character brief and 1–3 actual Critic review rounds.
 - `GET /api/workspaces/{run_id}/download` — download an approved project ZIP.
+
+The command centre's **Saved mission archive** stores up to 20 completed results locally in the browser. Use **Export all missions** to save a portable JSON backup; individual mission results can also be restored from the archive list.
 
 Example request:
 
