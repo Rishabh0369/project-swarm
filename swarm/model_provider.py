@@ -33,6 +33,15 @@ class _TransientModelProviderError(ModelProviderError):
     """Internal signal that another configured model may be attempted."""
 
 
+class _QuotaExhaustedError(_TransientModelProviderError):
+    """A provider quota is exhausted; retrying the same model is wasteful."""
+
+
+def _is_quota_exhausted(detail: str) -> bool:
+    text = detail.lower()
+    return "resource_exhausted" in text or "quota" in text or "daily limit" in text
+
+
 def _configured_models():
     primary = os.getenv("GEMINI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
     raw_fallbacks = os.getenv(
@@ -126,6 +135,8 @@ def _request_model(prompt: str, api_key: str, model: str, deadline: float):
         except HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:1200]
             message = f"Gemini model {model} returned HTTP {exc.code}"
+            if exc.code == 429 and _is_quota_exhausted(detail):
+                raise _QuotaExhaustedError(f"{message}: {detail}") from exc
             if exc.code in RETRYABLE_HTTP_STATUS:
                 if attempt < MAX_ATTEMPTS:
                     _backoff(attempt, _retry_after_seconds(exc), deadline - time.monotonic())
@@ -174,6 +185,8 @@ def _request_generate_content(prompt: str, api_key: str, model: str, deadline: f
     except HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:1000]
         message = f"Gemini generateContent for {model} returned HTTP {exc.code}: {detail}"
+        if exc.code == 429 and _is_quota_exhausted(detail):
+            raise _QuotaExhaustedError(message) from exc
         if exc.code in RETRYABLE_HTTP_STATUS:
             raise _TransientModelProviderError(message) from exc
         raise ModelProviderError(message) from exc
@@ -243,16 +256,19 @@ def _generate_gemini_text(prompt: str) -> str:
             return _extract_text(result, model)
         except _TransientModelProviderError as exc:
             failures.append(str(exc))
-            # A separate REST transport can recover when the Interactions
-            # endpoint is degraded while the model itself remains available.
-            try:
-                fallback_text = _request_generate_content(
-                    prompt, api_key, model, deadline
-                )
-                if fallback_text:
-                    return fallback_text
-            except _TransientModelProviderError as transport_exc:
-                failures.append(str(transport_exc))
+            # A quota-exhausted model cannot recover by switching API
+            # transports. Skip it immediately and try the next configured model.
+            if not isinstance(exc, _QuotaExhaustedError):
+                # A separate REST transport can recover when the Interactions
+                # endpoint is degraded while the model itself remains available.
+                try:
+                    fallback_text = _request_generate_content(
+                        prompt, api_key, model, deadline
+                    )
+                    if fallback_text:
+                        return fallback_text
+                except _TransientModelProviderError as transport_exc:
+                    failures.append(str(transport_exc))
             if index == len(models) - 1:
                 break
             continue
