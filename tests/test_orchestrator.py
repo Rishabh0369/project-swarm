@@ -33,7 +33,7 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual(len(result["agents"]), 5)
         self.assertEqual(len(result["iterations"]), 3)
         self.assertEqual(result["tests"][0]["status"], "PASS")
-        self.assertEqual(result["tests"][-2]["status"], "NOT IMPLEMENTED")
+        self.assertEqual(result["tests"][-2]["status"], "NOT RUN")
         self.assertTrue(all(agent["mode"] == "simulation" for agent in result["agents"][1:]))
 
     @patch("swarm.orchestrator.is_configured", return_value=True)
