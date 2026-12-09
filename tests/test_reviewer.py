@@ -22,6 +22,18 @@ class ReviewerTests(unittest.TestCase):
         self.assertFalse(result["approved"])
         self.assertEqual(result["findings"][0]["severity"], "critical")
 
+
+    def test_flags_dynamic_execution_in_inline_html_script(self):
+        html = """<html><script>eval("alert(1)")</script></html>"""
+        result = review_proposal({"files": [{"path": "index.HTML", "content": html}]})
+        self.assertFalse(result["approved"])
+        self.assertTrue(any("eval()" in item["issue"] for item in result["findings"]))
+
+    def test_reviews_javascript_extensions_case_insensitively(self):
+        result = review_proposal({"files": [{"path": "app.JS", "content": "new Function('return 1')"}]})
+        self.assertFalse(result["approved"])
+        self.assertTrue(any("Function constructor" in item["issue"] for item in result["findings"]))
+
     def test_never_executes_code(self):
         result = review_proposal({"files": [{"path": "app.py", "content": "x=1"}]})
         self.assertEqual(result["execution"], "not_executed")
